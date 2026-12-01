@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, MouseEv
 import { Dialog } from '@base-ui/react/dialog';
 import { Switch } from '@base-ui/react/switch';
 import { Tabs } from '@base-ui/react/tabs';
-import { changeSelectedFoods, createDiaryState, movedBeyondHold, pasteFoods, selectedFoods, SELECTION_HOLD_MS, toggleFoods } from './BalanceDiaryClipboard';
+import { changeSelectedFoods, createDiaryState, movedBeyondHold, moveFoods, pasteFoods, selectedFoods, SELECTION_HOLD_MS, toggleFoods } from './BalanceDiaryClipboard';
 import type { CopiedFood, DiaryLog, DiaryMeal, Food } from './BalanceDiaryClipboard';
 import './BalanceCleanRedesign.css';
 import './BalanceDiaryGestures.css';
@@ -108,6 +108,7 @@ const I = {
   scale: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 10a4 4 0 0 1 8 0l-4 3-4-3z',
   utensils: 'M6 3v7a2 2 0 0 0 2 2h1v9M8 3v5M10 3v7a2 2 0 0 1-2 2M16 3v18M16 3c2.2 0 3.5 2 3.5 5s-1.3 4.5-3.5 4.5',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  move: 'M5 12h14M13 6l6 6-6 6',
   paste: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9V5z',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
 };
@@ -141,13 +142,12 @@ function previousWeightFor(day: number, weights: Record<number, number>): { day:
 }
 
 function DiaryHeader({
-  day, logs, setDay, chooseDate, selecting, p, onWheel,
+  day, logs, setDay, chooseDate, p, onWheel,
 }: {
   day: number;
   logs: DiaryLog;
   setDay: (d: number) => void;
   chooseDate: () => void;
-  selecting: boolean;
   p: number;
   onWheel?: (e: ReactWheelEvent) => void;
 }) {
@@ -164,11 +164,11 @@ function DiaryHeader({
             <h2 className="bcr-h1">{dayLabel(day)}</h2>
             <div className="bcr-sub">{dateLabel(day)}</div>
           </div>
-          <button type="button" className="bcr-icon-btn" aria-label="Elegir fecha" disabled={selecting} onClick={chooseDate}><Icon d={I.calendar} /></button>
+          <button type="button" className="bcr-icon-btn" aria-label="Elegir fecha" onClick={chooseDate}><Icon d={I.calendar} /></button>
         </div>
         <div className="bdg-layer bdg-title-compact" style={{ opacity: fade(p, 0.58, 1, true) }} aria-hidden={!compact} inert={!compact}>
           <span className="bdg-compact-date">{dayLabel(day)} · {day} nov</span>
-          <button type="button" className="bdg-mini-btn" aria-label="Elegir fecha" disabled={selecting} onClick={chooseDate}><Icon d={I.calendar} size={18} /></button>
+          <button type="button" className="bdg-mini-btn" aria-label="Elegir fecha" onClick={chooseDate}><Icon d={I.calendar} size={18} /></button>
         </div>
       </div>
       <nav aria-label="Semana" className="bcr-week" style={{ padding: `${lerp(4, 2, p)}px 20px ${lerp(8, 4, p)}px` }}>
@@ -178,7 +178,7 @@ function DiaryHeader({
           const cls = ['bcr-day', logged ? 'is-logged' : '', n > TODAY ? 'is-future' : ''].join(' ');
           return (
             <button key={n} type="button" className={cls} style={{ minHeight: lerp(60, 36, p) }} aria-pressed={n === day}
-              aria-label={`${n >= 1 && n <= 30 ? dateLabel(n) : "Fuera de noviembre"}${logged ? ', con registros' : ''}`} disabled={selecting || n < 1 || n > 30} onClick={() => setDay(n)}>
+              aria-label={`${n >= 1 && n <= 30 ? dateLabel(n) : "Fuera de noviembre"}${logged ? ', con registros' : ''}`} disabled={n < 1 || n > 30} onClick={() => setDay(n)}>
               <span className="bcr-day-letter bdg-day-letter" style={{ opacity: fade(p, 0, 0.45), maxHeight: lerp(16, 0, p) }}>{letter}</span>
               <span className="bcr-day-num" style={{ fontSize: lerp(17, 15, p) }}>{n >= 1 && n <= 30 ? n : "–"}</span>
               <span aria-hidden="true" className="bcr-day-mark" style={{ height: lerp(4, 3, p) }} />
@@ -222,29 +222,62 @@ function DiaryHeader({
 }
 
 const MACRO_LETTERS = { p: 'P', c: 'C', f: 'G' } as const;
+const QUICK_HOURS = Array.from({ length: 16 }, (_, i) => i + 7);
 
+type TrayState = { mode: 'copy' | 'move'; sourceDay: number; entries: CopiedFood[]; explicit: boolean };
 type SelectablePress = (ids: number[], activate?: () => void) => ButtonHTMLAttributes<HTMLButtonElement>;
 
 function MealFeed({
-  day, meals, macroMode, selected, canPaste, onAddAt, onEditFood, onPaste, press,
+  day, meals, macroMode, selected, tray, onAddAt, onEditFood, onDrop, onCustomHour, press,
 }: {
   day: number;
   meals: DiaryMeal[];
   macroMode: MacroMode;
   selected: ReadonlySet<number> | null;
-  canPaste: boolean;
+  tray: TrayState | null;
   onAddAt: (hour: string) => void;
   onEditFood: (name: string, hour: string) => void;
-  onPaste: (hour: string) => void;
+  onDrop: (hour: string) => void;
+  onCustomHour: (trigger: HTMLButtonElement) => void;
   press: SelectablePress;
 }) {
   const showMacros = macroMode !== 'plain';
+  const movingIds = tray?.mode === 'move' && tray.sourceDay === day ? new Set(tray.entries.map((e) => e.food.id)) : null;
+  const originHours = tray ? [...new Set(tray.entries.map((e) => e.hour))] : [];
+  const singleOriginHour = originHours.length === 1 ? originHours[0] : null;
 
   if (meals.length === 0) {
+    if (tray && !selected) {
+      const moving = tray.mode === 'move';
+      return (
+        <div className="bcr-card bdg-empty-drop">
+          <div className="bdg-empty-drop-head">
+            <strong>{moving ? 'Elige una hora para mover' : 'Elige una hora para pegar'}</strong>
+            <span>{day > TODAY ? 'Este día aún está vacío.' : 'Sin registros este día.'}</span>
+          </div>
+          <div className="bdg-quick-hours" role="group" aria-label="Horas rápidas">
+            {QUICK_HOURS.map((h) => {
+              const label = hh(h);
+              return (
+                <button key={h} type="button" className="bdg-quick-hour"
+                  data-origin={singleOriginHour === label ? '' : undefined}
+                  aria-label={`${moving ? 'Mover' : 'Pegar'} a las ${label}`}
+                  onClick={() => onDrop(label)}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" className="bdg-ghost-btn" onClick={(e) => onCustomHour(e.currentTarget)}>
+            <Icon d={I.clock} size={14} />Otra hora…
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="bcr-card bcr-empty">
         <div style={{ fontWeight: 600 }}>{day > TODAY ? 'Este día todavía no llega' : 'Sin registros este día'}</div>
-        <div className="quiet" style={{ fontSize: 14 }}>{canPaste ? 'Elige una hora para pegar los alimentos.' : 'Agrega lo que comiste con el botón +.'}</div>
+        <div className="quiet" style={{ fontSize: 14 }}>Agrega lo que comiste con el botón +.</div>
       </div>
     );
   }
@@ -255,6 +288,9 @@ function MealFeed({
         const ids = m.foods.map(({ id }) => id);
         const count = ids.filter((id) => selected?.has(id)).length;
         const checked = count === ids.length ? true : count > 0 ? 'mixed' : false;
+        const sameMoveOrigin = Boolean(
+          tray && tray.mode === 'move' && tray.sourceDay === day && singleOriginHour === m.hour
+        );
         return (
           <section key={m.hour} aria-label={`Comidas de las ${m.hour}`}>
             <div className="bcr-group-head">
@@ -276,12 +312,15 @@ function MealFeed({
                   ))}
                 </span>
               ) : null}
-              {canPaste && !selected ? (
-                <button type="button" className="bdg-inline-paste" aria-label={`Pegar a las ${m.hour}`} onClick={() => onPaste(m.hour)}>
-                  <Icon d={I.paste} size={14} />Pegar
+              {tray && !selected && !sameMoveOrigin ? (
+                <button type="button" className="bdg-inline-paste"
+                  aria-label={`${tray.mode === 'move' ? 'Mover' : 'Pegar'} a las ${m.hour}`}
+                  onClick={() => onDrop(m.hour)}>
+                  <Icon d={tray.mode === 'move' ? I.move : I.paste} size={14} />
+                  {tray.mode === 'move' ? 'Mover aquí' : 'Pegar'}
                 </button>
               ) : (
-                <button type="button" className="bcr-icon-btn is-outline bdg-group-add" disabled={Boolean(selected)}
+                <button type="button" className="bcr-icon-btn is-outline bdg-group-add" disabled={Boolean(selected || tray)}
                   aria-label={`Agregar a las ${m.hour}`} onClick={() => onAddAt(m.hour)}>
                   <Icon d={I.plus} size={16} width={2.4} />
                 </button>
@@ -294,6 +333,7 @@ function MealFeed({
                   : f.portion;
                 return (
                   <button key={f.id} type="button" className="bcr-row bdg-food-btn"
+                    data-moving={movingIds?.has(f.id) ? '' : undefined}
                     aria-label={`${selected ? '' : 'Editar '}${f.name}, ${meta}, ${f.kcal} kcal`}
                     role={selected ? 'checkbox' : undefined} aria-checked={selected?.has(f.id)}
                     {...press([f.id], () => onEditFood(f.name, m.hour))}>
@@ -316,7 +356,7 @@ function MealFeed({
 
 /* Diario: una sola lista desplazable; en listas cortas con desborde garantiza recorrido completo y hace snap al soltar. */
 function Diary({
-  day, logs, setDay, chooseDate, forced, macroMode, selected, canPaste, blocked, onSelect, onAddAt, onEditFood, onPaste,
+  day, logs, setDay, chooseDate, forced, macroMode, selected, tray, blocked, onSelect, onAddAt, onEditFood, onDrop, onCustomHour,
 }: {
   day: number;
   logs: DiaryLog;
@@ -324,10 +364,11 @@ function Diary({
   chooseDate: () => void;
   forced?: number;
   selected: ReadonlySet<number> | null;
-  canPaste: boolean;
+  tray: TrayState | null;
   blocked: boolean;
   onSelect: (ids: number[]) => void;
-  onPaste: (hour: string) => void;
+  onDrop: (hour: string) => void;
+  onCustomHour: (trigger: HTMLButtonElement) => void;
   macroMode: MacroMode;
   onAddAt: (hour: string) => void;
   onEditFood: (name: string, hour: string) => void;
@@ -481,8 +522,8 @@ function Diary({
         onScroll={(e) => { cancelHold(); handleScroll(e.currentTarget.scrollTop); }}
       >
         <div ref={feedRef} className="bdg-feed-inner">
-          <MealFeed day={day} meals={logs[day] ?? []} macroMode={macroMode} selected={selected} canPaste={canPaste}
-            onAddAt={onAddAt} onEditFood={onEditFood} onPaste={onPaste} press={press} />
+          <MealFeed day={day} meals={logs[day] ?? []} macroMode={macroMode} selected={selected} tray={tray}
+            onAddAt={onAddAt} onEditFood={onEditFood} onDrop={onDrop} onCustomHour={onCustomHour} press={press} />
         </div>
       </div>
       <DiaryHeader
@@ -490,7 +531,6 @@ function Diary({
         logs={logs}
         setDay={setDay}
         chooseDate={chooseDate}
-        selecting={Boolean(selected)}
         p={p}
         onWheel={forward}
       />
@@ -677,13 +717,12 @@ function TabBar({ children, actions, overlay, selection, blocked }: {
   );
 }
 
-function SelectionBar({ count, kcal, onClose, onCopy, onCopyTo, onMove, onDelete }: {
+function SelectionBar({ count, kcal, onClose, onCopy, onMove, onDelete }: {
   count: number;
   kcal: number;
   onClose: () => void;
   onCopy: () => void;
-  onCopyTo: () => void;
-  onMove: (trigger: HTMLButtonElement) => void;
+  onMove: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -701,11 +740,8 @@ function SelectionBar({ count, kcal, onClose, onCopy, onCopyTo, onMove, onDelete
         <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopy}>
           <Icon d={I.copy} size={14} />Copiar
         </button>
-        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopyTo}>
-          <Icon d={I.calendar} size={14} />Copiar a…
-        </button>
-        <button type="button" className="bdg-action-btn" aria-label="Cambiar hora" disabled={!count} onClick={(e) => onMove(e.currentTarget)}>
-          <Icon d={I.clock} size={14} />Hora
+        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onMove}>
+          <Icon d={I.move} size={14} />Mover
         </button>
         <button type="button" className="bdg-action-btn bdg-action-delete" disabled={!count} onClick={onDelete}>
           <Icon d={I.trash} size={14} />Eliminar
@@ -1033,16 +1069,40 @@ function GesturePhone({
   const [day, setDay] = useState(TODAY);
   const [{ logs }, setDiary] = useState(() => createDiaryState(LOGS));
   const [selected, setSelected] = useState<ReadonlySet<number> | null>(null);
-  const [clipboard, setClipboard] = useState<CopiedFood[]>([]);
-  const [destination, setDestination] = useState<'copy' | 'date' | null>(null);
+  const [tray, setTray] = useState<TrayState | null>(null);
+  const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const phoneRef = useRef<HTMLDivElement>(null);
   const chosen = selected ? selectedFoods(logs[day] ?? [], selected) : [];
   const chosenKcal = chosen.reduce((sum, { food }) => sum + food.kcal, 0);
-  const clipboardKcal = clipboard.reduce((sum, { food }) => sum + food.kcal, 0);
-  const select = (ids: number[]) => setSelected((prev) => prev ? toggleFoods(prev, ids) : new Set(ids));
-  const registerCopy = (entries: CopiedFood[], target: number, targetHour?: string) => {
-    setDiary((state) => pasteFoods(state, target, entries, targetHour));
-    onLog(`${entries.length} ${entries.length === 1 ? 'alimento copiado' : 'alimentos copiados'} · ${dateLabel(target)} · ${targetHour ?? 'horas originales'}`);
+  const trayKcal = tray ? tray.entries.reduce((sum, { food }) => sum + food.kcal, 0) : 0;
+  const select = (ids: number[]) => {
+    setTray(null);
+    setSelected((prev) => prev ? toggleFoods(prev, ids) : new Set(ids));
+  };
+  const navigateDay = (nextDay: number) => {
+    if (nextDay === day) return;
+    if (selected && chosen.length > 0) {
+      setTray({ mode: 'copy', sourceDay: day, entries: chosen, explicit: false });
+      setSelected(null);
+    } else if (tray && !tray.explicit && nextDay === tray.sourceDay) {
+      setSelected(new Set(tray.entries.map((e) => e.food.id)));
+      setTray(null);
+    }
+    setDay(nextDay);
+  };
+  const dropTray = (targetHour?: string) => {
+    if (!tray || tray.entries.length === 0) return;
+    const count = tray.entries.length;
+    if (tray.mode === 'move') {
+      const ids = new Set(tray.entries.map((e) => e.food.id));
+      setDiary((state) => moveFoods(state, tray.sourceDay, day, ids, targetHour));
+      setTray(null);
+      onLog(`${count} ${count === 1 ? 'alimento movido' : 'alimentos movidos'} · ${dateLabel(day)} · ${targetHour ?? 'horas originales'}`);
+    } else {
+      setDiary((state) => pasteFoods(state, day, tray.entries, targetHour));
+      setTray((prev) => prev ? { ...prev, explicit: true } : null);
+      onLog(`${count} ${count === 1 ? 'alimento copiado' : 'alimentos copiados'} · ${dateLabel(day)} · ${targetHour ?? 'horas originales'}`);
+    }
   };
   const [weights, setWeights] = useState<Record<number, number>>(INITIAL_WEIGHTS);
   const [add, setAdd] = useState<{ hour: string; how: string } | null>(null);
@@ -1095,9 +1155,10 @@ function GesturePhone({
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || destination) return;
+      if (e.key !== 'Escape' || dateSheetOpen) return;
       if (overlay.kind !== 'none') cancelGesture();
       else if (selected && phoneRef.current?.contains(document.activeElement)) setSelected(null);
+      else if (tray && phoneRef.current?.contains(document.activeElement)) setTray(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1212,12 +1273,7 @@ function GesturePhone({
       openAdd(hh(h), 'Selector radial (toque)');
       return;
     }
-    if (overlay.purpose === 'paste') registerCopy(clipboard, day, hh(h));
-    else if (selected) {
-      setDiary((state) => changeSelectedFoods(state, day, selected, hh(h)));
-      setSelected(null);
-      onLog(`${chosen.length} ${chosen.length === 1 ? 'alimento movido' : 'alimentos movidos'} a las ${hh(h)}`);
-    }
+    dropTray(hh(h));
     cancelGesture();
   };
 
@@ -1225,6 +1281,17 @@ function GesturePhone({
   const activeDeg = activeIdx >= 0 ? RADIAL_START_DEG + activeIdx * RADIAL_STEP_DEG : null;
   const activeSpokeStart = activeDeg !== null ? polar(RADIAL_CX, RADIAL_CX, RADIAL_R_IN, activeDeg) : null;
   const activeSpokeEnd = activeDeg !== null ? polar(RADIAL_CX, RADIAL_CX, RADIAL_R_SLOT - 16, activeDeg) : null;
+
+  const trayHours = tray ? [...new Set(tray.entries.map((e) => e.hour))] : [];
+  const traySameDay = Boolean(tray && day === tray.sourceDay);
+  const isEmptyDay = (logs[day]?.length ?? 0) === 0;
+  const trayPrimaryLabel = tray
+    ? traySameDay
+      ? 'Otra hora'
+      : trayHours.length === 1
+        ? `${tray.mode === 'move' ? 'Mover' : 'Pegar'} ${trayHours[0]}`
+        : tray.mode === 'move' ? 'Mover a sus horas' : 'Pegar en sus horas'
+    : '';
 
   return (
     <div className="bcr-board">
@@ -1237,37 +1304,53 @@ function GesturePhone({
             <Diary
               day={day}
               logs={logs}
-              setDay={setDay}
-              chooseDate={() => setDestination('date')}
+              setDay={navigateDay}
+              chooseDate={() => setDateSheetOpen(true)}
               selected={selected}
-              canPaste={clipboard.length > 0}
+              tray={tray}
               blocked={batchHourDialog}
               onSelect={select}
-              onPaste={(h) => registerCopy(clipboard, day, h)}
+              onDrop={(h) => dropTray(h)}
+              onCustomHour={(trigger) => openHour(tray?.mode === 'move' ? 'move' : 'paste', trigger)}
               forced={forced}
               macroMode={macroMode}
               onAddAt={(h) => openAdd(h, `+ del grupo de las ${h}`)}
               onEditFood={(name, h) => onLog(`Toque en alimento → Editar ${name} (${h})`)}
             />
-            {clipboard.length > 0 ? (
+            {tray ? (
               <div className="bdg-clipboard" data-concealed={selected ? '' : undefined} aria-hidden={Boolean(selected)} inert={Boolean(selected) || batchHourDialog}>
-                <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Vaciar portapapeles" onClick={() => setClipboard([])}><Icon d={I.close} size={16} /></button>
+                <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Vaciar portapapeles" onClick={() => setTray(null)}><Icon d={I.close} size={16} /></button>
                 <div className="bdg-clipboard-info">
-                  <strong>{clipboard.length} {clipboard.length === 1 ? 'alimento' : 'alimentos'} · {fmt(clipboardKcal)} kcal</strong>
-                  <span>Listo para pegar</span>
+                  <strong>{tray.entries.length} {tray.entries.length === 1 ? 'alimento' : 'alimentos'} · {fmt(trayKcal)} kcal</strong>
+                  <div className="bdg-clipboard-modes" role="group" aria-label="Modo del portapapeles">
+                    <button type="button" aria-pressed={tray.mode === 'copy'} onClick={() => setTray((prev) => prev ? { ...prev, mode: 'copy' } : null)}>Copiar</button>
+                    <button type="button" aria-pressed={tray.mode === 'move'} onClick={() => setTray((prev) => prev ? { ...prev, mode: 'move' } : null)}>Mover</button>
+                  </div>
                 </div>
-                <button type="button" className="bdg-action-btn bdg-action-primary" aria-label="Pegar en otra hora" onClick={(e) => openHour('paste', e.currentTarget)}>
-                  <Icon d={I.clock} size={14} />Otra hora
-                </button>
+                <div className="bdg-clipboard-actions">
+                  {!traySameDay && !isEmptyDay ? (
+                    <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Elegir otra hora"
+                      onClick={(e) => openHour(tray.mode === 'move' ? 'move' : 'paste', e.currentTarget)}>
+                      <Icon d={I.clock} size={16} />
+                    </button>
+                  ) : null}
+                  <button type="button" className="bdg-action-btn bdg-action-primary"
+                    onClick={(e) => {
+                      if (traySameDay) openHour(tray.mode === 'move' ? 'move' : 'paste', e.currentTarget);
+                      else dropTray(trayHours.length === 1 ? trayHours[0] : undefined);
+                    }}>
+                    {traySameDay ? <Icon d={I.clock} size={14} /> : null}
+                    {trayPrimaryLabel}
+                  </button>
+                </div>
               </div>
             ) : null}
             {overlay.kind !== 'none' ? <div className="bdg-scrim" aria-hidden="true" onClick={cancelGesture} /> : null}
             <TabBar overlay={overlay} blocked={batchHourDialog} selection={selected ? (
               <SelectionBar count={chosen.length} kcal={chosenKcal}
                 onClose={() => setSelected(null)}
-                onCopy={() => { setClipboard(chosen); setSelected(null); }}
-                onCopyTo={() => setDestination('copy')}
-                onMove={(trigger) => openHour('move', trigger)}
+                onCopy={() => { setTray({ mode: 'copy', sourceDay: day, entries: chosen, explicit: true }); setSelected(null); }}
+                onMove={() => { setTray({ mode: 'move', sourceDay: day, entries: chosen, explicit: true }); setSelected(null); }}
                 onDelete={() => {
                   setDiary((state) => changeSelectedFoods(state, day, selected));
                   setSelected(null);
@@ -1390,18 +1473,12 @@ function GesturePhone({
           </div>
         ) : null}
 
-        {destination ? (
+        {dateSheetOpen ? (
           <DestinationSheet container={phoneRef} startDay={day} logs={logs}
-            count={destination === 'copy' ? chosen.length : undefined}
-            kcal={destination === 'copy' ? chosenKcal : undefined}
-            onClose={() => setDestination(null)}
-            onConfirm={(target, targetHour) => {
-              if (destination === 'copy') {
-                registerCopy(chosen, target, targetHour);
-                setSelected(null);
-              }
-              setDay(target);
-              setDestination(null);
+            onClose={() => setDateSheetOpen(false)}
+            onConfirm={(target) => {
+              navigateDay(target);
+              setDateSheetOpen(false);
             }} />
         ) : null}
 
@@ -1471,8 +1548,8 @@ export function BalanceDiaryGestures() {
             <li><strong>Dock:</strong> al abrir +, Peso y Ahora reemplazan la navegación a la misma altura; Elegir hora queda centrado arriba.</li>
             <li><strong>Desde el menú abierto:</strong> arrastra + sin levantar el dedo; vuelve al centro para corregir o baja para cancelar.</li>
             <li><strong>Macros en el diario:</strong> <em>Simple</em> muestra calorías por comida y porciones; <em>Con macros P·C·G</em> agrega macros monocromas configurables desde Configuración.</li>
-            <li><strong>Alimentos:</strong> toca para editar o mantén pulsado un alimento o una hora para seleccionar.</li>
-            <li><strong>Copiar:</strong> pega en una hora visible, elige otra hora o usa Copiar a… para indicar la fecha y conservar las horas originales.</li>
+            <li><strong>Alimentos:</strong> toca para editar o mantén pulsado un alimento o una hora para seleccionar (Copiar, Mover o Eliminar).</li>
+            <li><strong>Portapapeles vivo:</strong> puedes navegar directo a otro día tras seleccionar para llevar tu selección; en días vacíos aparece la grilla rápida de horas y el botón principal conserva la hora original.</li>
             <li><strong>Toque en +:</strong> abre las 3 opciones (← Peso, ↑ Elegir hora, → Alimento ahora).</li>
             <li><strong>Swipe ← en +:</strong> abre directo el registro editorial de peso (sin fila de peso en el diario).</li>
             <li><strong>Swipe → en +:</strong> abre directo Agregar a la hora actual ({NOW}).</li>

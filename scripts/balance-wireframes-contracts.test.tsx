@@ -9,7 +9,7 @@ import { fiberTotal, foodWithQuantity, groupFoodsByHour, hourGroup, makeFixtureF
 import { SummaryView } from '../src/mockups/BalanceMeasurementViews';
 
 import { transitionPlusGesture, puckOffset, radialSelection } from '../src/mockups/BalanceDiaryGestures';
-import { changeSelectedFoods, createDiaryState, movedBeyondHold, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
+import { changeSelectedFoods, createDiaryState, movedBeyondHold, moveFoods, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
 import type { PlusGestureState } from '../src/mockups/BalanceDiaryGestures';
 import { mockupRegistry } from '../src/mockups/registry';
 
@@ -295,6 +295,12 @@ assert.equal(pastedToEmpty.nextId, initialDiary.nextId + 4);
 const moved = changeSelectedFoods(initialDiary, 12, pickedIds, '20:00');
 assert.deepEqual(moved.logs[12].map((m) => m.hour), ['07:30', '20:00']);
 assert.deepEqual(moved.logs[12][1].foods.map(({ id }) => id), [...pickedIds]);
+const movedAcrossDays = moveFoods(initialDiary, 12, 14, pickedIds);
+assert.deepEqual(movedAcrossDays.logs[12].map((m) => m.hour), ['07:30']);
+assert.deepEqual(movedAcrossDays.logs[14].map((m) => [m.hour, m.foods.length]), [['07:30', 1], ['13:00', 1]]);
+const movedAcrossDaysAtHour = moveFoods(initialDiary, 12, 14, pickedIds, '19:00');
+assert.deepEqual(movedAcrossDaysAtHour.logs[14].map((m) => [m.hour, m.foods.length]), [['19:00', 2]]);
+assert.equal(movedAcrossDaysAtHour.logs[12].length, 1);
 assert.deepEqual(changeSelectedFoods(initialDiary, 12, pickedIds).logs[12].map((m) => m.hour), ['07:30']);
 assert.equal(movedBeyondHold({ x: 0, y: 0 }, 6, 8), false);
 assert.equal(movedBeyondHold({ x: 0, y: 0 }, 0, 10.01), true);
