@@ -1457,6 +1457,18 @@ function AnalyticsView({
     return { status: 'eta' as const, etaLabel, weeks: Math.round(weeks), remainingKg: Math.abs(diff) };
   }, [s.lastTrend, s.weeklyRate, goalWeightKg, slice]);
 
+  /* ---- Cambios rápidos de peso (tendencia EWMA) en 3d, 7d, 30d ---- */
+  const weightDeltas = useMemo(() => {
+    const anchorIdx = endIdx - 1;
+    const anchor = days[anchorIdx]?.trendKg ?? null;
+    return ([3, 7, 30] as const).map((span) => {
+      const refIdx = anchorIdx - span;
+      const ref = refIdx >= 0 ? days[refIdx]?.trendKg ?? null : null;
+      const delta = anchor !== null && ref !== null ? Math.round((anchor - ref) * 100) / 100 : null;
+      return { span, delta };
+    });
+  }, [days, endIdx]);
+
   /* ---- Estadísticas del lente Gasto (TDEE) ---- */
   const tdeeStats = useMemo(() => {
     const first = slice.find((d) => d.tdeeKcal !== null);
@@ -1808,6 +1820,34 @@ function AnalyticsView({
                 </dd>
               </div>
             </dl>
+            <div className="bw-quick-deltas" aria-label="Cambio rápido de peso tendencia">
+              <span className="bw-quiet">Cambio tendencia</span>
+              {weightDeltas.map(({ span, delta }) => {
+                const interactive = span === 7 || span === 30;
+                const activeRange = interactive && range === String(span);
+                const content = (
+                  <>
+                    <span className="bw-quick-span">{span}d</span>
+                    <strong>{delta !== null ? `${signed(delta, fmtKg)} kg` : '—'}</strong>
+                  </>
+                );
+                return interactive ? (
+                  <button
+                    key={span}
+                    type="button"
+                    className={`bw-quick-delta ${activeRange ? 'is-active' : ''}`}
+                    title={`Ver ventana de ${span} días`}
+                    onClick={() => setRange(String(span) as RangeKey)}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <span key={span} className="bw-quick-delta">
+                    {content}
+                  </span>
+                );
+              })}
+            </div>
           </section>
 
           {/* 2 · Evidencia */}
