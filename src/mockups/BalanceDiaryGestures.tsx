@@ -107,6 +107,9 @@ const I = {
   clock: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5V12l3 2',
   scale: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 10a4 4 0 0 1 8 0l-4 3-4-3z',
   utensils: 'M6 3v7a2 2 0 0 0 2 2h1v9M8 3v5M10 3v7a2 2 0 0 1-2 2M16 3v18M16 3c2.2 0 3.5 2 3.5 5s-1.3 4.5-3.5 4.5',
+  copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  paste: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9V5z',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
 };
 
 /* Alturas del encabezado sin fila inline de peso. Compacto queda en <= 1/3 del expandido (108 <= 324 / 3). */
@@ -274,7 +277,9 @@ function MealFeed({
                 </span>
               ) : null}
               {canPaste && !selected ? (
-                <button type="button" className="bdg-inline-paste" aria-label={`Pegar a las ${m.hour}`} onClick={() => onPaste(m.hour)}>Pegar</button>
+                <button type="button" className="bdg-inline-paste" aria-label={`Pegar a las ${m.hour}`} onClick={() => onPaste(m.hour)}>
+                  <Icon d={I.paste} size={14} />Pegar
+                </button>
               ) : (
                 <button type="button" className="bcr-icon-btn is-outline bdg-group-add" disabled={Boolean(selected)}
                   aria-label={`Agregar a las ${m.hour}`} onClick={() => onAddAt(m.hour)}>
@@ -672,8 +677,9 @@ function TabBar({ children, actions, overlay, selection, blocked }: {
   );
 }
 
-function SelectionBar({ count, onClose, onCopy, onCopyTo, onMove, onDelete }: {
+function SelectionBar({ count, kcal, onClose, onCopy, onCopyTo, onMove, onDelete }: {
   count: number;
+  kcal: number;
   onClose: () => void;
   onCopy: () => void;
   onCopyTo: () => void;
@@ -683,33 +689,50 @@ function SelectionBar({ count, onClose, onCopy, onCopyTo, onMove, onDelete }: {
   return (
     <div className="bdg-selection-bar">
       <div className="bdg-selection-fixed">
-        <button type="button" className="bdg-action-btn" aria-label="Salir de selección" onClick={onClose}>
-          <Icon d={I.close} size={17} />
+        <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Salir de selección" onClick={onClose}>
+          <Icon d={I.close} size={16} />
         </button>
-        <strong aria-live="polite" aria-label={`${count} seleccionados`}>{count}</strong>
+        <div className="bdg-selection-meta" aria-live="polite" aria-label={`${count} seleccionados, ${fmt(kcal)} kcal`}>
+          <strong>{count}</strong>
+          <span>{fmt(kcal)} kcal</span>
+        </div>
       </div>
       <div className="bdg-selection-actions" role="group" aria-label="Acciones de selección">
-        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopy}>Copiar</button>
-        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopyTo}>Copiar a…</button>
-        <button type="button" className="bdg-action-btn" disabled={!count} onClick={(e) => onMove(e.currentTarget)}>Cambiar hora</button>
-        <button type="button" className="bdg-action-btn bdg-action-delete" disabled={!count} onClick={onDelete}>Eliminar</button>
+        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopy}>
+          <Icon d={I.copy} size={14} />Copiar
+        </button>
+        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopyTo}>
+          <Icon d={I.calendar} size={14} />Copiar a…
+        </button>
+        <button type="button" className="bdg-action-btn" aria-label="Cambiar hora" disabled={!count} onClick={(e) => onMove(e.currentTarget)}>
+          <Icon d={I.clock} size={14} />Hora
+        </button>
+        <button type="button" className="bdg-action-btn bdg-action-delete" disabled={!count} onClick={onDelete}>
+          <Icon d={I.trash} size={14} />Eliminar
+        </button>
       </div>
     </div>
   );
 }
 
-function DateChoices({ date, onDate }: { date: number; onDate: (day: number) => void }) {
+function DateChoices({ date, logs, onDate }: { date: number; logs: DiaryLog; onDate: (day: number) => void }) {
   return (
     <>
       <div className="bdg-date-shortcuts" role="group" aria-label="Fechas rápidas">
         <button type="button" className="bdg-action-btn" aria-pressed={date === TODAY} onClick={() => onDate(TODAY)}>Hoy</button>
         <button type="button" className="bdg-action-btn" aria-pressed={date === TODAY + 1} onClick={() => onDate(TODAY + 1)}>Mañana</button>
       </div>
+      <div className="bdg-month-title">Noviembre de 2026</div>
       <div className="bdg-date-grid" role="group" aria-label="Noviembre de 2026">
         {WEEKDAYS.map((label) => <span key={label} aria-hidden="true">{label}</span>)}
         {Array.from({ length: 30 }, (_, i) => {
           const day = i + 1;
-          return <button key={day} type="button" className="bdg-action-btn" aria-label={dateLabel(day)}
+          const logged = Boolean(logs[day]?.length);
+          return <button key={day} type="button" className="bdg-date-cell"
+            data-logged={logged ? '' : undefined}
+            data-today={day === TODAY ? '' : undefined}
+            data-future={day > TODAY ? '' : undefined}
+            aria-label={`${dateLabel(day)}${logged ? ', con registros' : ''}`}
             aria-pressed={date === day} onClick={() => onDate(day)}>{day}</button>;
         })}
       </div>
@@ -717,10 +740,12 @@ function DateChoices({ date, onDate }: { date: number; onDate: (day: number) => 
   );
 }
 
-function DestinationSheet({ container, startDay, count, onClose, onConfirm }: {
+function DestinationSheet({ container, startDay, logs, count, kcal, onClose, onConfirm }: {
   container: React.RefObject<HTMLDivElement | null>;
   startDay: number;
+  logs: DiaryLog;
   count?: number;
+  kcal?: number;
   onClose: () => void;
   onConfirm: (day: number, hour?: string) => void;
 }) {
@@ -733,24 +758,25 @@ function DestinationSheet({ container, startDay, count, onClose, onConfirm }: {
       <Dialog.Portal container={container}>
         <Dialog.Backdrop className="bdg-copy-backdrop" />
         <Dialog.Popup className="bdg-copy-sheet">
+          <div className="bdg-sheet-handle" aria-hidden="true" />
           <header className="bdg-copy-heading">
             <div>
               <Dialog.Title>{copying ? 'Copiar a…' : 'Elegir fecha'}</Dialog.Title>
-              <Dialog.Description>{copying ? 'Elige la fecha y la hora para la copia.' : 'Noviembre de 2026'}</Dialog.Description>
+              <Dialog.Description>{copying ? 'Elige la fecha y la hora para la copia.' : 'Toca un día para ir a su diario.'}</Dialog.Description>
             </div>
-            <Dialog.Close className="bdg-action-btn" aria-label="Cerrar"><Icon d={I.close} size={17} /></Dialog.Close>
+            <Dialog.Close className="bcr-icon-btn" aria-label="Cerrar"><Icon d={I.close} size={18} /></Dialog.Close>
           </header>
           <div className="bdg-copy-scroll">
-            <DateChoices date={date} onDate={setDate} />
+            <DateChoices date={date} logs={logs} onDate={setDate} />
             {copying ? (
               <>
-                <div className="bdg-date-shortcuts" role="group" aria-label="Hora de destino">
-                  <button type="button" className="bdg-action-btn" aria-pressed={!commonHour} onClick={() => setCommonHour(false)}>Horas originales</button>
-                  <button type="button" className="bdg-action-btn" aria-pressed={commonHour} onClick={() => setCommonHour(true)}>Una sola hora</button>
+                <div className="bdg-seg-pair" role="group" aria-label="Hora de destino">
+                  <button type="button" aria-pressed={!commonHour} onClick={() => setCommonHour(false)}>Horas originales</button>
+                  <button type="button" aria-pressed={commonHour} onClick={() => setCommonHour(true)}>Una sola hora</button>
                 </div>
                 {commonHour ? (
                   <div className="bdg-time-grid" role="group" aria-label="Elige la hora">
-                    {HOURS.map((h) => <button type="button" key={h} className="bdg-action-btn" aria-pressed={time === hh(h)}
+                    {HOURS.map((h) => <button type="button" key={h} className="bdg-time-pill" aria-pressed={time === hh(h)}
                       onClick={() => setTime(hh(h))}>{hh(h)}</button>)}
                   </div>
                 ) : null}
@@ -758,7 +784,11 @@ function DestinationSheet({ container, startDay, count, onClose, onConfirm }: {
             ) : null}
           </div>
           <footer className="bdg-copy-confirm">
-            <output aria-live="polite">{copying ? `${count} ${count === 1 ? 'alimento' : 'alimentos'} · ` : ''}{dateLabel(date)}{copying ? ` · ${commonHour ? time : 'horas originales'}` : ''}</output>
+            <output aria-live="polite">
+              {copying ? `${count} ${count === 1 ? 'alimento' : 'alimentos'}${kcal !== undefined ? ` (${fmt(kcal)} kcal)` : ''} · ` : ''}
+              {dateLabel(date)}
+              {copying ? ` · ${commonHour ? time : 'horas originales'}` : ''}
+            </output>
             <div>
               <Dialog.Close className="bdg-action-btn">Cancelar</Dialog.Close>
               <button type="button" className="bdg-action-btn bdg-action-primary" onClick={() => onConfirm(date, commonHour ? time : undefined)}>
@@ -1007,6 +1037,8 @@ function GesturePhone({
   const [destination, setDestination] = useState<'copy' | 'date' | null>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
   const chosen = selected ? selectedFoods(logs[day] ?? [], selected) : [];
+  const chosenKcal = chosen.reduce((sum, { food }) => sum + food.kcal, 0);
+  const clipboardKcal = clipboard.reduce((sum, { food }) => sum + food.kcal, 0);
   const select = (ids: number[]) => setSelected((prev) => prev ? toggleFoods(prev, ids) : new Set(ids));
   const registerCopy = (entries: CopiedFood[], target: number, targetHour?: string) => {
     setDiary((state) => pasteFoods(state, target, entries, targetHour));
@@ -1219,14 +1251,19 @@ function GesturePhone({
             />
             {clipboard.length > 0 ? (
               <div className="bdg-clipboard" data-concealed={selected ? '' : undefined} aria-hidden={Boolean(selected)} inert={Boolean(selected) || batchHourDialog}>
-                <button type="button" className="bdg-action-btn" aria-label="Vaciar portapapeles" onClick={() => setClipboard([])}><Icon d={I.close} size={17} /></button>
-                <span>{clipboard.length} {clipboard.length === 1 ? 'alimento copiado' : 'alimentos copiados'}</span>
-                <button type="button" className="bdg-action-btn bdg-action-primary" onClick={(e) => openHour('paste', e.currentTarget)}>Pegar en otra hora</button>
+                <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Vaciar portapapeles" onClick={() => setClipboard([])}><Icon d={I.close} size={16} /></button>
+                <div className="bdg-clipboard-info">
+                  <strong>{clipboard.length} {clipboard.length === 1 ? 'alimento' : 'alimentos'} · {fmt(clipboardKcal)} kcal</strong>
+                  <span>Listo para pegar</span>
+                </div>
+                <button type="button" className="bdg-action-btn bdg-action-primary" aria-label="Pegar en otra hora" onClick={(e) => openHour('paste', e.currentTarget)}>
+                  <Icon d={I.clock} size={14} />Otra hora
+                </button>
               </div>
             ) : null}
             {overlay.kind !== 'none' ? <div className="bdg-scrim" aria-hidden="true" onClick={cancelGesture} /> : null}
             <TabBar overlay={overlay} blocked={batchHourDialog} selection={selected ? (
-              <SelectionBar count={chosen.length}
+              <SelectionBar count={chosen.length} kcal={chosenKcal}
                 onClose={() => setSelected(null)}
                 onCopy={() => { setClipboard(chosen); setSelected(null); }}
                 onCopyTo={() => setDestination('copy')}
@@ -1354,7 +1391,9 @@ function GesturePhone({
         ) : null}
 
         {destination ? (
-          <DestinationSheet container={phoneRef} startDay={day} count={destination === 'copy' ? chosen.length : undefined}
+          <DestinationSheet container={phoneRef} startDay={day} logs={logs}
+            count={destination === 'copy' ? chosen.length : undefined}
+            kcal={destination === 'copy' ? chosenKcal : undefined}
             onClose={() => setDestination(null)}
             onConfirm={(target, targetHour) => {
               if (destination === 'copy') {

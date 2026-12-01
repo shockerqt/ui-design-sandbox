@@ -300,6 +300,6 @@ assert.equal(movedBeyondHold({ x: 0, y: 0 }, 6, 8), false);
 assert.equal(movedBeyondHold({ x: 0, y: 0 }, 0, 10.01), true);
 
 const gestureMetadata = mockupRegistry.find(item => item.id === 'balance-diary-gestures')!;
-assert.equal(gestureMetadata.version, 'v1.6.0');
+assert.equal(gestureMetadata.version, 'v1.7.0');
 assert.equal(gestureMetadata.updatedAt, '2026-12-01');
 console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, and UDS-026 SSR and metadata pass.');
