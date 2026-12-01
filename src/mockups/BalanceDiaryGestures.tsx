@@ -224,6 +224,18 @@ function DiaryHeader({
 const MACRO_LETTERS = { p: 'P', c: 'C', f: 'G' } as const;
 const QUICK_HOURS = Array.from({ length: 16 }, (_, i) => i + 7);
 
+const traySummary = (entries: CopiedFood[]) => {
+  if (entries.length === 0) return '';
+  if (entries.length === 1) return entries[0].food.name;
+  return `${entries[0].food.name} +${entries.length - 1}`;
+};
+const parseMinutes = (hhmm?: string) => {
+  if (!hhmm) return 12 * 60;
+  const [h, m] = hhmm.split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? clamp(h * 60 + m, 0, 23 * 60 + 45) : 12 * 60;
+};
+const formatMinutes = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
 type TrayState = { mode: 'copy' | 'move'; sourceDay: number; entries: CopiedFood[]; explicit: boolean };
 type SelectablePress = (ids: number[], activate?: () => void) => ButtonHTMLAttributes<HTMLButtonElement>;
 
@@ -243,8 +255,10 @@ function MealFeed({
 }) {
   const showMacros = macroMode !== 'plain';
   const movingIds = tray?.mode === 'move' && tray.sourceDay === day ? new Set(tray.entries.map((e) => e.food.id)) : null;
+  const copiedIds = tray?.mode === 'copy' && tray.sourceDay === day ? new Set(tray.entries.map((e) => e.food.id)) : null;
   const originHours = tray ? [...new Set(tray.entries.map((e) => e.hour))] : [];
   const singleOriginHour = originHours.length === 1 ? originHours[0] : null;
+  const loggedHourPrefixes = new Set(meals.map((m) => m.hour.slice(0, 2)));
 
   if (meals.length === 0) {
     if (tray && !selected) {
@@ -269,7 +283,7 @@ function MealFeed({
             })}
           </div>
           <button type="button" className="bdg-ghost-btn" onClick={(e) => onCustomHour(e.currentTarget)}>
-            <Icon d={I.clock} size={14} />Otra hora…
+            <Icon d={I.clock} size={14} />Hora exacta…
           </button>
         </div>
       );
@@ -283,6 +297,31 @@ function MealFeed({
   }
   return (
     <>
+      {tray && !selected ? (
+        <div className="bdg-quick-strip" aria-label="Horas rápidas">
+          <div className="bdg-quick-strip-head">
+            <span>{tray.mode === 'move' ? 'Mover a otra hora' : 'Horas rápidas'}</span>
+            <button type="button" className="bdg-ghost-btn" onClick={(e) => onCustomHour(e.currentTarget)}>
+              <Icon d={I.clock} size={13} />Hora exacta
+            </button>
+          </div>
+          <div className="bdg-quick-strip-row">
+            {QUICK_HOURS.map((h) => {
+              const label = hh(h);
+              const hourKey = String(h).padStart(2, '0');
+              return (
+                <button key={h} type="button" className="bdg-quick-hour"
+                  data-origin={singleOriginHour === label ? '' : undefined}
+                  data-logged={loggedHourPrefixes.has(hourKey) ? '' : undefined}
+                  aria-label={`${tray.mode === 'move' ? 'Mover' : 'Pegar'} a las ${label}`}
+                  onClick={() => onDrop(label)}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
       {meals.map((m) => {
         const mealTotals = totals([m]);
         const ids = m.foods.map(({ id }) => id);
@@ -331,15 +370,20 @@ function MealFeed({
                 const meta = showMacros
                   ? `${f.portion} · ${Math.round(f.p)}P · ${Math.round(f.c)}C · ${Math.round(f.f)}G`
                   : f.portion;
+                const isCopied = Boolean(copiedIds?.has(f.id));
                 return (
                   <button key={f.id} type="button" className="bcr-row bdg-food-btn"
+                    data-copied={isCopied ? '' : undefined}
                     data-moving={movingIds?.has(f.id) ? '' : undefined}
-                    aria-label={`${selected ? '' : 'Editar '}${f.name}, ${meta}, ${f.kcal} kcal`}
+                    aria-label={`${selected ? '' : 'Editar '}${f.name}, ${meta}, ${f.kcal} kcal${isCopied ? ', copiado' : ''}`}
                     role={selected ? 'checkbox' : undefined} aria-checked={selected?.has(f.id)}
                     {...press([f.id], () => onEditFood(f.name, m.hour))}>
                     {selected ? <span className="bdg-check" data-mark={selected.has(f.id)} aria-hidden="true" /> : null}
                     <div className="bcr-row-main">
-                      <div className="bcr-row-name">{f.name}</div>
+                      <div className="bdg-row-title-line">
+                        <div className="bcr-row-name">{f.name}</div>
+                        {isCopied ? <span className="bdg-copied-tag">Copiado</span> : null}
+                      </div>
                       <div className="bcr-row-meta">{meta}</div>
                     </div>
                     <div style={{ fontWeight: 600 }}>{f.kcal}</div>
@@ -838,6 +882,113 @@ function DestinationSheet({ container, startDay, logs, count, kcal, onClose, onC
   );
 }
 
+function HourSheet({ container, mode, initialHour, summary, kcal, day, onClose, onConfirm }: {
+  container: React.RefObject<HTMLDivElement | null>;
+  mode: 'copy' | 'move';
+  initialHour?: string;
+  summary: string;
+  kcal: number;
+  day: number;
+  onClose: () => void;
+  onConfirm: (hour: string) => void;
+}) {
+  const [mins, setMins] = useState(() => parseMinutes(initialHour));
+  const drag = useRef<{ id: number; startX: number; startMins: number } | null>(null);
+  const setBounded = (next: number) => setMins(clamp(Math.round(next / 15) * 15, 0, 23 * 60 + 45));
+
+  const onRulerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, startX: e.clientX, startMins: mins };
+  };
+  const onRulerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    /* 120 px = 60 min (30 px = 15 min) */
+    setBounded(d.startMins + (d.startX - e.clientX) / 2);
+  };
+  const onRulerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === e.pointerId) drag.current = null;
+  };
+
+  const label = formatMinutes(mins);
+  const centerHour = Math.round(mins / 60);
+  const tickHours = Array.from({ length: 7 }, (_, i) => centerHour - 3 + i).filter((h) => h >= 0 && h <= 23);
+  const pxOffset = (centerHour * 60 - mins) * 2;
+  const moving = mode === 'move';
+
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal container={container}>
+        <Dialog.Backdrop className="bdg-copy-backdrop" />
+        <Dialog.Popup className="bdg-hour-sheet">
+          <div className="bdg-sheet-handle" aria-hidden="true" />
+          <div className="bdg-sheet-head">
+            <div>
+              <Dialog.Title className="bcr-display" style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>
+                {moving ? 'Mover a hora exacta' : 'Pegar a hora exacta'}
+              </Dialog.Title>
+              <Dialog.Description className="quiet" style={{ margin: '2px 0 0', fontSize: 13 }}>
+                {dayLabel(day)} · {dateLabel(day)}
+              </Dialog.Description>
+            </div>
+            <Dialog.Close className="bcr-icon-btn" aria-label="Cerrar"><Icon d={I.close} size={18} width={2.2} /></Dialog.Close>
+          </div>
+
+          <div className="bdg-weight-hero">
+            <div className="bdg-hour-readout" aria-live="polite">{label}</div>
+            <div className="bdg-delta-pill">{periodLabel(Math.floor(mins / 60))} · {summary} · {fmt(kcal)} kcal</div>
+          </div>
+
+          <div
+            className="bdg-ruler"
+            aria-label="Regla deslizable de hora, precisión 15 minutos"
+            onPointerDown={onRulerDown}
+            onPointerMove={onRulerMove}
+            onPointerUp={onRulerEnd}
+            onPointerCancel={onRulerEnd}
+          >
+            <div className="bdg-ruler-track" style={{ transform: `translateX(${pxOffset}px)` }}>
+              {tickHours.map((h) => (
+                <div key={h} className="bdg-hour-unit" style={{ left: `${(h - centerHour) * 120}px` }}>
+                  {[0, 15, 30, 45].map((q) => (
+                    <span
+                      key={q}
+                      className={`bdg-tick${q === 0 ? ' is-major' : q === 30 ? ' is-half' : ''}`}
+                      style={{ left: `${q * 2}px` }}
+                    />
+                  ))}
+                  <span className="bdg-tick-label">{hh(h)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="bdg-ruler-needle" aria-hidden="true" />
+          </div>
+
+          <div className="bdg-steppers">
+            {[
+              { label: '−1 h', delta: -60 },
+              { label: '−15 m', delta: -15 },
+              { label: '+15 m', delta: 15 },
+              { label: '+1 h', delta: 60 },
+            ].map((s) => (
+              <button key={s.label} type="button" className="bdg-step-btn" onClick={() => setBounded(mins + s.delta)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="bdg-sheet-actions">
+            <button type="button" className="bcr-primary" style={{ flex: 1 }} onClick={() => onConfirm(label)}>
+              {moving ? `Mover a las ${label}` : `Pegar a las ${label}`}
+            </button>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 function AddPreview({ hour, day, how, onBack }: { hour: string; day: number; how: string; onBack: () => void }) {
   return (
     <>
@@ -1071,6 +1222,7 @@ function GesturePhone({
   const [selected, setSelected] = useState<ReadonlySet<number> | null>(null);
   const [tray, setTray] = useState<TrayState | null>(null);
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
+  const [hourSheetOpen, setHourSheetOpen] = useState(false);
   const phoneRef = useRef<HTMLDivElement>(null);
   const chosen = selected ? selectedFoods(logs[day] ?? [], selected) : [];
   const chosenKcal = chosen.reduce((sum, { food }) => sum + food.kcal, 0);
@@ -1155,7 +1307,7 @@ function GesturePhone({
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || dateSheetOpen) return;
+      if (e.key !== 'Escape' || dateSheetOpen || hourSheetOpen) return;
       if (overlay.kind !== 'none') cancelGesture();
       else if (selected && phoneRef.current?.contains(document.activeElement)) setSelected(null);
       else if (tray && phoneRef.current?.contains(document.activeElement)) setTray(null);
@@ -1284,10 +1436,9 @@ function GesturePhone({
 
   const trayHours = tray ? [...new Set(tray.entries.map((e) => e.hour))] : [];
   const traySameDay = Boolean(tray && day === tray.sourceDay);
-  const isEmptyDay = (logs[day]?.length ?? 0) === 0;
   const trayPrimaryLabel = tray
     ? traySameDay
-      ? 'Otra hora'
+      ? 'Hora exacta'
       : trayHours.length === 1
         ? `${tray.mode === 'move' ? 'Mover' : 'Pegar'} ${trayHours[0]}`
         : tray.mode === 'move' ? 'Mover a sus horas' : 'Pegar en sus horas'
@@ -1311,7 +1462,7 @@ function GesturePhone({
               blocked={batchHourDialog}
               onSelect={select}
               onDrop={(h) => dropTray(h)}
-              onCustomHour={(trigger) => openHour(tray?.mode === 'move' ? 'move' : 'paste', trigger)}
+              onCustomHour={() => setHourSheetOpen(true)}
               forced={forced}
               macroMode={macroMode}
               onAddAt={(h) => openAdd(h, `+ del grupo de las ${h}`)}
@@ -1321,22 +1472,16 @@ function GesturePhone({
               <div className="bdg-clipboard" data-concealed={selected ? '' : undefined} aria-hidden={Boolean(selected)} inert={Boolean(selected) || batchHourDialog}>
                 <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Vaciar portapapeles" onClick={() => setTray(null)}><Icon d={I.close} size={16} /></button>
                 <div className="bdg-clipboard-info">
-                  <strong>{tray.entries.length} {tray.entries.length === 1 ? 'alimento' : 'alimentos'} · {fmt(trayKcal)} kcal</strong>
+                  <strong>{traySummary(tray.entries)} · {fmt(trayKcal)} kcal</strong>
                   <div className="bdg-clipboard-modes" role="group" aria-label="Modo del portapapeles">
                     <button type="button" aria-pressed={tray.mode === 'copy'} onClick={() => setTray((prev) => prev ? { ...prev, mode: 'copy' } : null)}>Copiar</button>
                     <button type="button" aria-pressed={tray.mode === 'move'} onClick={() => setTray((prev) => prev ? { ...prev, mode: 'move' } : null)}>Mover</button>
                   </div>
                 </div>
                 <div className="bdg-clipboard-actions">
-                  {!traySameDay && !isEmptyDay ? (
-                    <button type="button" className="bdg-action-btn bdg-action-icon" aria-label="Elegir otra hora"
-                      onClick={(e) => openHour(tray.mode === 'move' ? 'move' : 'paste', e.currentTarget)}>
-                      <Icon d={I.clock} size={16} />
-                    </button>
-                  ) : null}
                   <button type="button" className="bdg-action-btn bdg-action-primary"
-                    onClick={(e) => {
-                      if (traySameDay) openHour(tray.mode === 'move' ? 'move' : 'paste', e.currentTarget);
+                    onClick={() => {
+                      if (traySameDay) setHourSheetOpen(true);
                       else dropTray(trayHours.length === 1 ? trayHours[0] : undefined);
                     }}>
                     {traySameDay ? <Icon d={I.clock} size={14} /> : null}
@@ -1480,6 +1625,22 @@ function GesturePhone({
               navigateDay(target);
               setDateSheetOpen(false);
             }} />
+        ) : null}
+
+        {hourSheetOpen && tray ? (
+          <HourSheet
+            container={phoneRef}
+            mode={tray.mode}
+            initialHour={trayHours[0]}
+            summary={traySummary(tray.entries)}
+            kcal={trayKcal}
+            day={day}
+            onClose={() => setHourSheetOpen(false)}
+            onConfirm={(targetHour) => {
+              dropTray(targetHour);
+              setHourSheetOpen(false);
+            }}
+          />
         ) : null}
 
         {weightOpen ? (
