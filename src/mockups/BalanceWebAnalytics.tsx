@@ -222,22 +222,52 @@ const ICONS = {
 function SynchronizedTimeline({
   slice,
   showRawDots,
+  canPan,
+  onPanDays,
   onOpenDay,
+  totalDays,
+  windowStartIdx,
+  windowCount,
+  onJumpWindow,
 }: {
   slice: DayPoint[];
   showRawDots: boolean;
+  canPan: boolean;
+  onPanDays: (deltaDays: number) => void;
   onOpenDay: (dateId: string) => void;
+  totalDays: number;
+  windowStartIdx: number;
+  windowCount: number;
+  onJumpWindow: (startIdx: number) => void;
 }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [measuredW, setMeasuredW] = useState(920);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{ startX: number; moved: boolean; accumPx: number } | null>(null);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w > 120) setMeasuredW(w);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const activeIdx = hoverIdx !== null && hoverIdx < slice.length ? hoverIdx : slice.length - 1;
   const active = slice[activeIdx];
 
-  const W = 920;
-  const PAD_L = 46;
-  const PAD_R = 14;
-  const plotW = W - PAD_L - PAD_R;
+  const W = measuredW;
+  const PAD_L = 48;
+  const PAD_R = 16;
+  const plotW = Math.max(80, W - PAD_L - PAD_R);
   const xFor = (i: number) => PAD_L + (slice.length <= 1 ? plotW / 2 : (i / (slice.length - 1)) * plotW);
-  const stepW = plotW / Math.max(1, slice.length);
+  const stepW = plotW / Math.max(1, slice.length - 1);
 
   // Escala de Calorías
   const CAL_H = 172;
@@ -254,7 +284,7 @@ function SynchronizedTimeline({
       path += `${path ? 'L' : 'M'}${xFor(i).toFixed(1)} ${calY(d.ma7Kcal).toFixed(1)} `;
     });
     return path.trim();
-  }, [slice, calMax]);
+  }, [slice, calMax, W]);
 
   // Escala de Peso
   const WT_H = 166;
@@ -273,10 +303,10 @@ function SynchronizedTimeline({
       path += `${path ? 'L' : 'M'}${xFor(i).toFixed(1)} ${wtY(d.trendKg).toFixed(1)} `;
     });
     return path.trim();
-  }, [slice, minW, maxW]);
+  }, [slice, minW, maxW, W]);
 
   const xTicks = useMemo(() => {
-    const count = slice.length <= 7 ? slice.length : slice.length <= 30 ? 6 : 6;
+    const count = slice.length <= 7 ? slice.length : 6;
     const indices: number[] = [];
     for (let k = 0; k < count; k++) {
       const idx = Math.round((k / Math.max(1, count - 1)) * (slice.length - 1));
@@ -285,16 +315,56 @@ function SynchronizedTimeline({
     return indices;
   }, [slice]);
 
-  const handlePointer = (e: React.PointerEvent<SVGSVGElement>) => {
+  const indexFromPointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * W;
+    const relX = e.clientX - rect.left;
     const ratio = (relX - PAD_L) / plotW;
-    const idx = Math.max(0, Math.min(slice.length - 1, Math.round(ratio * (slice.length - 1))));
-    setHoverIdx(idx);
+    return Math.max(0, Math.min(slice.length - 1, Math.round(ratio * (slice.length - 1))));
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { startX: e.clientX, moved: false, accumPx: 0 };
+    if (canPan) setDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    if (d && canPan) {
+      const dx = e.clientX - d.startX;
+      if (Math.abs(dx) > 4) d.moved = true;
+      d.accumPx += dx;
+      d.startX = e.clientX;
+      const pxPerDay = Math.max(6, plotW / Math.max(1, slice.length - 1));
+      const wholeDays = Math.trunc(d.accumPx / pxPerDay);
+      if (wholeDays !== 0) {
+        d.accumPx -= wholeDays * pxPerDay;
+        // Arrastrar hacia la derecha muestra días más antiguos (desplaza ventana hacia atrás)
+        onPanDays(wholeDays);
+      }
+      return;
+    }
+    setHoverIdx(indexFromPointer(e));
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (d && !d.moved) {
+      const idx = indexFromPointer(e);
+      onOpenDay(slice[idx].dateId);
+    }
   };
 
   const kcalDelta = active?.kcal !== null ? active.kcal - GOAL.kcal : null;
-  const barW = Math.max(2, Math.min(26, stepW * 0.62));
+  const barW = Math.max(2, Math.min(28, (plotW / Math.max(1, slice.length)) * 0.62));
+  const svgCursor = canPan ? (dragging ? 'grabbing' : 'grab') : 'crosshair';
+  const maxStart = Math.max(0, totalDays - windowCount);
 
   return (
     <section className="bw-card bw-timeline-card" aria-label="Calorías y tendencia de peso sincronizadas">
@@ -341,16 +411,19 @@ function SynchronizedTimeline({
             <span className="bw-legend-item"><span className="bw-legend-line is-dashed" /> Meta {fmtInt(GOAL.kcal)} kcal</span>
           </div>
         </div>
-        <div className="bw-svg-wrap">
+        <div ref={wrapRef} className="bw-svg-wrap">
           <svg
+            width={W}
+            height={CAL_H}
             viewBox={`0 0 ${W} ${CAL_H}`}
             className="bw-svg"
-            style={{ height: 172, cursor: 'crosshair' }}
+            style={{ width: W, height: CAL_H, cursor: svgCursor, touchAction: 'none' }}
             role="img"
             aria-label="Calorías diarias y promedio móvil de 7 días"
-            onPointerMove={handlePointer}
-            onPointerLeave={() => setHoverIdx(null)}
-            onClick={() => onOpenDay(active.dateId)}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={() => { if (!dragRef.current) setHoverIdx(null); }}
           >
             {/* Guías horizontales */}
             {[0, Math.round(GOAL.kcal / 2), GOAL.kcal].map((tick) => (
@@ -370,7 +443,7 @@ function SynchronizedTimeline({
               </g>
             ))}
 
-            {/* Línea guía de meta extra si supera */}
+            {/* Línea guía de meta */}
             <line x1={PAD_L} x2={W - PAD_R} y1={goalY} y2={goalY} stroke="var(--b-goal)" strokeWidth={1.5} strokeDasharray="5 4" />
 
             {/* Crosshair vertical */}
@@ -430,14 +503,17 @@ function SynchronizedTimeline({
         </div>
         <div className="bw-svg-wrap">
           <svg
+            width={W}
+            height={WT_H}
             viewBox={`0 0 ${W} ${WT_H}`}
             className="bw-svg"
-            style={{ height: 166, cursor: 'crosshair' }}
+            style={{ width: W, height: WT_H, cursor: svgCursor, touchAction: 'none' }}
             role="img"
             aria-label="Tendencia de peso suavizada y registros diarios"
-            onPointerMove={handlePointer}
-            onPointerLeave={() => setHoverIdx(null)}
-            onClick={() => onOpenDay(active.dateId)}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={() => { if (!dragRef.current) setHoverIdx(null); }}
           >
             {/* Guías de peso */}
             {[minW, (minW + maxW) / 2, maxW].map((tick) => (
@@ -486,6 +562,24 @@ function SynchronizedTimeline({
           </svg>
         </div>
       </div>
+
+      {/* Deslizador de ventana sobre el historial */}
+      {maxStart > 0 && (
+        <div className="bw-scrubber">
+          <span className="bw-quiet" style={{ fontSize: 12 }}>
+            Arrastra los gráficos o usa el deslizador para mover la ventana
+          </span>
+          <input
+            type="range"
+            className="bw-range-input"
+            aria-label="Posición de la ventana de tiempo en el historial"
+            min={0}
+            max={maxStart}
+            value={windowStartIdx}
+            onChange={(e) => onJumpWindow(Number(e.target.value))}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -502,10 +596,20 @@ function AnalyticsView({
   onOpenDay: (dateId: string) => void;
 }) {
   const [range, setRange] = useState<RangeKey>('30');
+  const [endOffset, setEndOffset] = useState(0);
   const [showRawDots, setShowRawDots] = useState(true);
 
   const count = Number(range);
-  const slice = useMemo(() => days.slice(-count), [days, count]);
+  const maxOffset = Math.max(0, days.length - count);
+  const clampedOffset = Math.min(maxOffset, Math.max(0, endOffset));
+  const endIdx = days.length - clampedOffset;
+  const startIdx = Math.max(0, endIdx - count);
+  const slice = useMemo(() => days.slice(startIdx, endIdx), [days, startIdx, endIdx]);
+
+  const stepDays = count <= 7 ? 7 : count <= 30 ? 15 : 30;
+  const shiftWindow = (deltaOffset: number) => {
+    setEndOffset((cur) => Math.min(maxOffset, Math.max(0, cur + deltaOffset)));
+  };
 
   const stats = useMemo(() => {
     const logged = slice.filter((d) => d.kcal !== null);
@@ -559,6 +663,35 @@ function AnalyticsView({
           </div>
         </div>
         <div className="bw-controls-row">
+          <div className="bw-window-nav" role="group" aria-label="Mover ventana de tiempo">
+            <button
+              type="button"
+              className="bw-icon-btn"
+              aria-label={`Retroceder ${stepDays} días`}
+              disabled={clampedOffset >= maxOffset}
+              onClick={() => shiftWindow(stepDays)}
+            >
+              <Icon d={ICONS.back} size={16} />
+            </button>
+            <button
+              type="button"
+              className="bw-btn"
+              style={{ minHeight: 40, padding: '0 12px' }}
+              disabled={clampedOffset === 0}
+              onClick={() => setEndOffset(0)}
+            >
+              Hoy
+            </button>
+            <button
+              type="button"
+              className="bw-icon-btn"
+              aria-label={`Avanzar ${stepDays} días`}
+              disabled={clampedOffset <= 0}
+              onClick={() => shiftWindow(-stepDays)}
+            >
+              <Icon d={ICONS.next} size={16} />
+            </button>
+          </div>
           <label className="bw-switch">
             <Switch.Root className="bw-switch-root" checked={showRawDots} onCheckedChange={setShowRawDots}>
               <Switch.Thumb className="bw-switch-thumb" />
@@ -624,7 +757,17 @@ function AnalyticsView({
       </section>
 
       {/* Firma visual: Timeline sincronizado Calorías ↔ Peso */}
-      <SynchronizedTimeline slice={slice} showRawDots={showRawDots} onOpenDay={onOpenDay} />
+      <SynchronizedTimeline
+        slice={slice}
+        showRawDots={showRawDots}
+        canPan={maxOffset > 0}
+        onPanDays={shiftWindow}
+        onOpenDay={onOpenDay}
+        totalDays={days.length}
+        windowStartIdx={startIdx}
+        windowCount={count}
+        onJumpWindow={(nextStart) => setEndOffset(Math.max(0, days.length - count - nextStart))}
+      />
 
       {/* Segunda fila analítica: Macros/Micros + Ritmo semanal */}
       <div className="bw-grid-2">

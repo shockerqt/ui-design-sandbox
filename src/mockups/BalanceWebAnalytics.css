@@ -371,6 +371,31 @@
   border-radius: 12px;
 }
 .bw-icon-btn:hover { background: var(--b-hover); }
+.bw-icon-btn:disabled,
+.bw-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.bw-window-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bw-scrubber {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-top: 8px;
+  border-top: 1px solid var(--b-line);
+}
+.bw-range-input {
+  flex: 1 1 220px;
+  max-width: 340px;
+  accent-color: var(--b-ink);
+  cursor: pointer;
+}
 
 /* Editorial KPI Strip */
 .bw-kpi-strip {
