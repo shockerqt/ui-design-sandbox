@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, WheelEvent as ReactWheelEvent } from 'react';
+import type { ButtonHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, WheelEvent as ReactWheelEvent } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
 import { Switch } from '@base-ui/react/switch';
 import { Tabs } from '@base-ui/react/tabs';
+import { changeSelectedFoods, createDiaryState, movedBeyondHold, pasteFoods, selectedFoods, SELECTION_HOLD_MS, toggleFoods } from './BalanceDiaryClipboard';
+import type { CopiedFood, DiaryLog, DiaryMeal, Food } from './BalanceDiaryClipboard';
 import './BalanceCleanRedesign.css';
 import './BalanceDiaryGestures.css';
 
 /* Mockups de BAL-067 (diario en un solo scroll con encabezado que se compacta y guard de listas cortas),
    BAL-066 (+ dual: toque abre menú direccional; swipe/mantener entra a radial ascendente/peso/ahora)
    y variantes limpias de macros en el diario. Jueves 12 de noviembre de 2026, 21:10. */
-type Food = { name: string; portion: string; kcal: number; p: number; c: number; f: number };
 type Meal = { hour: string; foods: Food[] };
 
 const TODAY = 12;
@@ -117,11 +119,14 @@ const BASE_SCROLL_BOTTOM_PAD = 16;
 
 type MacroMode = 'plain' | 'mono';
 
+const weekdayIndex = (day: number) => (day + 5) % 7; // November 1, 2026 was a Sunday.
+const dateLabel = (day: number) => `${WEEKDAY_NAMES[weekdayIndex(day)]} ${day} de noviembre`;
+
 const dayLabel = (day: number) => {
-  const weekday = WEEKDAY_NAMES[day - 9] ?? '';
   if (day === TODAY) return 'Hoy';
   if (day === TODAY - 1) return 'Ayer';
-  return weekday ? `${weekday[0].toUpperCase()}${weekday.slice(1)}` : `Día ${day}`;
+  const weekday = WEEKDAY_NAMES[weekdayIndex(day)];
+  return `${weekday[0].toUpperCase()}${weekday.slice(1)}`;
 };
 
 const dayShort = (day: number) => (day === TODAY ? 'hoy' : day === TODAY - 1 ? 'ayer' : `${day} nov`);
@@ -133,14 +138,18 @@ function previousWeightFor(day: number, weights: Record<number, number>): { day:
 }
 
 function DiaryHeader({
-  day, setDay, p, onWheel,
+  day, logs, setDay, chooseDate, selecting, p, onWheel,
 }: {
   day: number;
+  logs: DiaryLog;
   setDay: (d: number) => void;
+  chooseDate: () => void;
+  selecting: boolean;
   p: number;
   onWheel?: (e: ReactWheelEvent) => void;
 }) {
-  const t = totals(LOGS[day]);
+  const t = totals(logs[day]);
+  const monday = day - weekdayIndex(day);
   const left = GOAL.kcal - t.kcal;
   const compact = p > 0.5;
 
@@ -150,24 +159,25 @@ function DiaryHeader({
         <div className="bdg-layer bdg-title-full" style={{ opacity: fade(p, 0, 0.42), transform: `translateY(${-p * 28}px)` }} aria-hidden={compact} inert={compact}>
           <div style={{ marginRight: 'auto' }}>
             <h2 className="bcr-h1">{dayLabel(day)}</h2>
-            <div className="bcr-sub">{WEEKDAY_NAMES[day - 9]} {day} de noviembre</div>
+            <div className="bcr-sub">{dateLabel(day)}</div>
           </div>
-          <button type="button" className="bcr-icon-btn" aria-label="Elegir fecha"><Icon d={I.calendar} /></button>
+          <button type="button" className="bcr-icon-btn" aria-label="Elegir fecha" disabled={selecting} onClick={chooseDate}><Icon d={I.calendar} /></button>
         </div>
         <div className="bdg-layer bdg-title-compact" style={{ opacity: fade(p, 0.58, 1, true) }} aria-hidden={!compact} inert={!compact}>
           <span className="bdg-compact-date">{dayLabel(day)} · {day} nov</span>
-          <button type="button" className="bdg-mini-btn" aria-label="Elegir fecha"><Icon d={I.calendar} size={18} /></button>
+          <button type="button" className="bdg-mini-btn" aria-label="Elegir fecha" disabled={selecting} onClick={chooseDate}><Icon d={I.calendar} size={18} /></button>
         </div>
       </div>
       <nav aria-label="Semana" className="bcr-week" style={{ padding: `${lerp(4, 2, p)}px 20px ${lerp(8, 4, p)}px` }}>
         {WEEKDAYS.map((letter, i) => {
-          const n = 9 + i;
-          const cls = ['bcr-day', LOGS[n] ? 'is-logged' : '', n > TODAY ? 'is-future' : ''].join(' ');
+          const n = monday + i;
+          const logged = Boolean(logs[n]?.length);
+          const cls = ['bcr-day', logged ? 'is-logged' : '', n > TODAY ? 'is-future' : ''].join(' ');
           return (
             <button key={n} type="button" className={cls} style={{ minHeight: lerp(60, 36, p) }} aria-pressed={n === day}
-              aria-label={`${WEEKDAY_NAMES[i]} ${n} de noviembre${LOGS[n] ? ', con registros' : ''}`} onClick={() => setDay(n)}>
+              aria-label={`${n >= 1 && n <= 30 ? dateLabel(n) : "Fuera de noviembre"}${logged ? ', con registros' : ''}`} disabled={selecting || n < 1 || n > 30} onClick={() => setDay(n)}>
               <span className="bcr-day-letter bdg-day-letter" style={{ opacity: fade(p, 0, 0.45), maxHeight: lerp(16, 0, p) }}>{letter}</span>
-              <span className="bcr-day-num" style={{ fontSize: lerp(17, 15, p) }}>{n}</span>
+              <span className="bcr-day-num" style={{ fontSize: lerp(17, 15, p) }}>{n >= 1 && n <= 30 ? n : "–"}</span>
               <span aria-hidden="true" className="bcr-day-mark" style={{ height: lerp(4, 3, p) }} />
             </button>
           );
@@ -210,22 +220,28 @@ function DiaryHeader({
 
 const MACRO_LETTERS = { p: 'P', c: 'C', f: 'G' } as const;
 
+type SelectablePress = (ids: number[], activate?: () => void) => ButtonHTMLAttributes<HTMLButtonElement>;
+
 function MealFeed({
-  day, macroMode, onAddAt, onEditFood,
+  day, meals, macroMode, selected, canPaste, onAddAt, onEditFood, onPaste, press,
 }: {
   day: number;
+  meals: DiaryMeal[];
   macroMode: MacroMode;
+  selected: ReadonlySet<number> | null;
+  canPaste: boolean;
   onAddAt: (hour: string) => void;
   onEditFood: (name: string, hour: string) => void;
+  onPaste: (hour: string) => void;
+  press: SelectablePress;
 }) {
-  const meals = LOGS[day] ?? [];
   const showMacros = macroMode !== 'plain';
 
   if (meals.length === 0) {
     return (
       <div className="bcr-card bcr-empty">
         <div style={{ fontWeight: 600 }}>{day > TODAY ? 'Este día todavía no llega' : 'Sin registros este día'}</div>
-        <div className="quiet" style={{ fontSize: 14 }}>Agrega lo que comiste con el botón +.</div>
+        <div className="quiet" style={{ fontSize: 14 }}>{canPaste ? 'Elige una hora para pegar los alimentos.' : 'Agrega lo que comiste con el botón +.'}</div>
       </div>
     );
   }
@@ -233,16 +249,22 @@ function MealFeed({
     <>
       {meals.map((m) => {
         const mealTotals = totals([m]);
+        const ids = m.foods.map(({ id }) => id);
+        const count = ids.filter((id) => selected?.has(id)).length;
+        const checked = count === ids.length ? true : count > 0 ? 'mixed' : false;
         return (
           <section key={m.hour} aria-label={`Comidas de las ${m.hour}`}>
             <div className="bcr-group-head">
-              <span className="bcr-group-hour">{m.hour}</span>
-              <span className="quiet" style={{ fontSize: 13 }}>{fmt(mealTotals.kcal)} kcal</span>
+              <button type="button" className="bdg-group-trigger"
+                role={selected ? 'checkbox' : undefined} aria-checked={selected ? checked : undefined}
+                aria-label={`Grupo de las ${m.hour}`} {...press(ids)}>
+                {selected ? <span className="bdg-check" data-mark={checked} aria-hidden="true" /> : null}
+                <span className="bcr-group-hour">{m.hour}</span>
+                <span className="quiet" style={{ fontSize: 13 }}>{fmt(mealTotals.kcal)} kcal</span>
+              </button>
               {showMacros ? (
-                <span
-                  className="bdg-meal-macros"
-                  aria-label={`Proteína ${mealTotals.p} gramos, carbohidratos ${mealTotals.c} gramos, grasa ${mealTotals.f} gramos`}
-                >
+                <span className="bdg-meal-macros"
+                  aria-label={`Proteína ${mealTotals.p} gramos, carbohidratos ${mealTotals.c} gramos, grasa ${mealTotals.f} gramos`}>
                   {MACROS.map((macro, idx) => (
                     <span key={macro.key} className="bdg-meal-macro-item">
                       {idx > 0 ? <span aria-hidden="true">·</span> : null}
@@ -251,15 +273,14 @@ function MealFeed({
                   ))}
                 </span>
               ) : null}
-              <button
-                type="button"
-                className="bcr-icon-btn is-outline"
-                style={{ height: 36, borderRadius: 12, marginLeft: 'auto' }}
-                aria-label={`Agregar a las ${m.hour}`}
-                onClick={() => onAddAt(m.hour)}
-              >
-                <Icon d={I.plus} size={16} width={2.4} />
-              </button>
+              {canPaste && !selected ? (
+                <button type="button" className="bdg-inline-paste" aria-label={`Pegar a las ${m.hour}`} onClick={() => onPaste(m.hour)}>Pegar</button>
+              ) : (
+                <button type="button" className="bcr-icon-btn is-outline bdg-group-add" disabled={Boolean(selected)}
+                  aria-label={`Agregar a las ${m.hour}`} onClick={() => onAddAt(m.hour)}>
+                  <Icon d={I.plus} size={16} width={2.4} />
+                </button>
+              )}
             </div>
             <div className="bcr-list">
               {m.foods.map((f) => {
@@ -267,13 +288,11 @@ function MealFeed({
                   ? `${f.portion} · ${Math.round(f.p)}P · ${Math.round(f.c)}C · ${Math.round(f.f)}G`
                   : f.portion;
                 return (
-                  <button
-                    key={f.name}
-                    type="button"
-                    className="bcr-row bdg-food-btn"
-                    aria-label={`Editar ${f.name}, ${meta}, ${f.kcal} kcal`}
-                    onClick={() => onEditFood(f.name, m.hour)}
-                  >
+                  <button key={f.id} type="button" className="bcr-row bdg-food-btn"
+                    aria-label={`${selected ? '' : 'Editar '}${f.name}, ${meta}, ${f.kcal} kcal`}
+                    role={selected ? 'checkbox' : undefined} aria-checked={selected?.has(f.id)}
+                    {...press([f.id], () => onEditFood(f.name, m.hour))}>
+                    {selected ? <span className="bdg-check" data-mark={selected.has(f.id)} aria-hidden="true" /> : null}
                     <div className="bcr-row-main">
                       <div className="bcr-row-name">{f.name}</div>
                       <div className="bcr-row-meta">{meta}</div>
@@ -292,11 +311,18 @@ function MealFeed({
 
 /* Diario: una sola lista desplazable; en listas cortas con desborde garantiza recorrido completo y hace snap al soltar. */
 function Diary({
-  day, setDay, forced, macroMode, onAddAt, onEditFood,
+  day, logs, setDay, chooseDate, forced, macroMode, selected, canPaste, blocked, onSelect, onAddAt, onEditFood, onPaste,
 }: {
   day: number;
+  logs: DiaryLog;
   setDay: (d: number) => void;
+  chooseDate: () => void;
   forced?: number;
+  selected: ReadonlySet<number> | null;
+  canPaste: boolean;
+  blocked: boolean;
+  onSelect: (ids: number[]) => void;
+  onPaste: (hour: string) => void;
   macroMode: MacroMode;
   onAddAt: (hour: string) => void;
   onEditFood: (name: string, hour: string) => void;
@@ -307,6 +333,52 @@ function Diary({
   const feedRef = useRef<HTMLDivElement>(null);
   const draggingScroll = useRef(false);
   const snapTimer = useRef<number | null>(null);
+  const hold = useRef<{ id: number; x: number; y: number; timer: number } | null>(null);
+  const ignoreClick = useRef<HTMLButtonElement | null>(null);
+  const cancelHold = useCallback(() => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  }, []);
+  useEffect(() => cancelHold, [cancelHold, day]);
+  const press: SelectablePress = (ids, activate) => ({
+    'aria-keyshortcuts': 'Shift+Enter Shift+Space',
+    onPointerDown: (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      cancelHold();
+      ignoreClick.current = null;
+      if (selected) return;
+      const target = e.currentTarget;
+      hold.current = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: window.setTimeout(() => {
+        hold.current = null;
+        ignoreClick.current = target;
+        onSelect(ids);
+      }, SELECTION_HOLD_MS) };
+    },
+    onPointerMove: (e) => {
+      if (hold.current?.id === e.pointerId && movedBeyondHold(hold.current, e.clientX, e.clientY)) {
+        ignoreClick.current = e.currentTarget;
+        cancelHold();
+      }
+    },
+    onPointerLeave: cancelHold,
+    onPointerUp: cancelHold,
+    onPointerCancel: cancelHold,
+    onContextMenu: (e) => e.preventDefault(),
+    onKeyDown: (e) => {
+      if (e.shiftKey && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (!e.repeat) onSelect(ids);
+      }
+    },
+    onClick: (e) => {
+      const ignored = ignoreClick.current === e.currentTarget && e.detail !== 0;
+      ignoreClick.current = null;
+      if (ignored) return;
+      if (selected || e.shiftKey) onSelect(ids);
+      else activate?.();
+    },
+  });
+
 
   const measure = useCallback(() => {
     if (forced !== undefined) return;
@@ -380,7 +452,7 @@ function Diary({
   };
 
   return (
-    <div className="bdg-body">
+    <div className="bdg-body" inert={blocked}>
       <div
         ref={scroller}
         className="bdg-scroll"
@@ -401,15 +473,19 @@ function Diary({
         onPointerCancel={() => {
           draggingScroll.current = false;
         }}
-        onScroll={(e) => handleScroll(e.currentTarget.scrollTop)}
+        onScroll={(e) => { cancelHold(); handleScroll(e.currentTarget.scrollTop); }}
       >
         <div ref={feedRef} className="bdg-feed-inner">
-          <MealFeed day={day} macroMode={macroMode} onAddAt={onAddAt} onEditFood={onEditFood} />
+          <MealFeed day={day} meals={logs[day] ?? []} macroMode={macroMode} selected={selected} canPaste={canPaste}
+            onAddAt={onAddAt} onEditFood={onEditFood} onPaste={onPaste} press={press} />
         </div>
       </div>
       <DiaryHeader
         day={day}
+        logs={logs}
         setDay={setDay}
+        chooseDate={chooseDate}
+        selecting={Boolean(selected)}
         p={p}
         onWheel={forward}
       />
@@ -471,7 +547,7 @@ type SwipeAction = 'weight' | 'hour' | 'food';
 type OverlayState =
   | { kind: 'none' }
   | { kind: 'menu'; mode: 'tap' | 'swipe'; active: SwipeAction | null }
-  | { kind: 'hour'; mode: 'gesture' | 'tap' };
+  | { kind: 'hour'; mode: 'gesture' | 'tap'; purpose?: 'paste' | 'move' };
 
 type Axis = 'left' | 'right' | 'up' | 'down';
 export type PlusGestureState = {
@@ -574,24 +650,125 @@ export function radialSelection(x: number, y: number,
   return HOURS[clamp(Math.round(delta / RADIAL_STEP_DEG), 0, HOURS.length - 1)];
 }
 
-function TabBar({ children, actions, overlay }: {
-  children: ReactNode; actions: ReactNode; overlay: OverlayState;
+function TabBar({ children, actions, overlay, selection, blocked }: {
+  children: ReactNode; actions: ReactNode; overlay: OverlayState; selection: ReactNode; blocked: boolean;
 }) {
-  const active = overlay.kind !== 'none';
+  const active = overlay.kind !== 'none' || Boolean(selection);
   const tab = (label: string, icon: string, current?: boolean) => (
     <button type="button" className="bcr-tab" disabled={active} aria-current={current ? 'page' : undefined}>
       <Icon d={icon} size={22} />{label}
     </button>
   );
   return (
-    <div className="bdg-dock" data-open={active ? '' : undefined}>
+    <div className="bdg-dock" data-open={active ? '' : undefined} inert={blocked}>
       <nav aria-label="Secciones" className="bcr-tabbar bdg-nav" aria-hidden={active} inert={active}>
         {tab('Diario', I.diary, true)}{tab('Mediciones', I.trend)}
         <span className="bdg-plus-slot" />
         {tab('Resumen', I.bars)}{tab('Perfil', I.user)}
       </nav>
-      <div className="bdg-dock-row">{children}{actions}</div>
+      <div className="bdg-dock-row" hidden={Boolean(selection)}>{children}{actions}</div>
+      {selection}
     </div>
+  );
+}
+
+function SelectionBar({ count, onClose, onCopy, onCopyTo, onMove, onDelete }: {
+  count: number;
+  onClose: () => void;
+  onCopy: () => void;
+  onCopyTo: () => void;
+  onMove: (trigger: HTMLButtonElement) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="bdg-selection-bar">
+      <div className="bdg-selection-fixed">
+        <button type="button" className="bdg-action-btn" aria-label="Salir de selección" onClick={onClose}>
+          <Icon d={I.close} size={17} />
+        </button>
+        <strong aria-live="polite" aria-label={`${count} seleccionados`}>{count}</strong>
+      </div>
+      <div className="bdg-selection-actions" role="group" aria-label="Acciones de selección">
+        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopy}>Copiar</button>
+        <button type="button" className="bdg-action-btn" disabled={!count} onClick={onCopyTo}>Copiar a…</button>
+        <button type="button" className="bdg-action-btn" disabled={!count} onClick={(e) => onMove(e.currentTarget)}>Cambiar hora</button>
+        <button type="button" className="bdg-action-btn bdg-action-delete" disabled={!count} onClick={onDelete}>Eliminar</button>
+      </div>
+    </div>
+  );
+}
+
+function DateChoices({ date, onDate }: { date: number; onDate: (day: number) => void }) {
+  return (
+    <>
+      <div className="bdg-date-shortcuts" role="group" aria-label="Fechas rápidas">
+        <button type="button" className="bdg-action-btn" aria-pressed={date === TODAY} onClick={() => onDate(TODAY)}>Hoy</button>
+        <button type="button" className="bdg-action-btn" aria-pressed={date === TODAY + 1} onClick={() => onDate(TODAY + 1)}>Mañana</button>
+      </div>
+      <div className="bdg-date-grid" role="group" aria-label="Noviembre de 2026">
+        {WEEKDAYS.map((label) => <span key={label} aria-hidden="true">{label}</span>)}
+        {Array.from({ length: 30 }, (_, i) => {
+          const day = i + 1;
+          return <button key={day} type="button" className="bdg-action-btn" aria-label={dateLabel(day)}
+            aria-pressed={date === day} onClick={() => onDate(day)}>{day}</button>;
+        })}
+      </div>
+    </>
+  );
+}
+
+function DestinationSheet({ container, startDay, count, onClose, onConfirm }: {
+  container: React.RefObject<HTMLDivElement | null>;
+  startDay: number;
+  count?: number;
+  onClose: () => void;
+  onConfirm: (day: number, hour?: string) => void;
+}) {
+  const [date, setDate] = useState(startDay);
+  const [commonHour, setCommonHour] = useState(false);
+  const [time, setTime] = useState('12:00');
+  const copying = count !== undefined;
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal container={container}>
+        <Dialog.Backdrop className="bdg-copy-backdrop" />
+        <Dialog.Popup className="bdg-copy-sheet">
+          <header className="bdg-copy-heading">
+            <div>
+              <Dialog.Title>{copying ? 'Copiar a…' : 'Elegir fecha'}</Dialog.Title>
+              <Dialog.Description>{copying ? 'Elige la fecha y la hora para la copia.' : 'Noviembre de 2026'}</Dialog.Description>
+            </div>
+            <Dialog.Close className="bdg-action-btn" aria-label="Cerrar"><Icon d={I.close} size={17} /></Dialog.Close>
+          </header>
+          <div className="bdg-copy-scroll">
+            <DateChoices date={date} onDate={setDate} />
+            {copying ? (
+              <>
+                <div className="bdg-date-shortcuts" role="group" aria-label="Hora de destino">
+                  <button type="button" className="bdg-action-btn" aria-pressed={!commonHour} onClick={() => setCommonHour(false)}>Horas originales</button>
+                  <button type="button" className="bdg-action-btn" aria-pressed={commonHour} onClick={() => setCommonHour(true)}>Una sola hora</button>
+                </div>
+                {commonHour ? (
+                  <div className="bdg-time-grid" role="group" aria-label="Elige la hora">
+                    {HOURS.map((h) => <button type="button" key={h} className="bdg-action-btn" aria-pressed={time === hh(h)}
+                      onClick={() => setTime(hh(h))}>{hh(h)}</button>)}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          <footer className="bdg-copy-confirm">
+            <output aria-live="polite">{copying ? `${count} ${count === 1 ? 'alimento' : 'alimentos'} · ` : ''}{dateLabel(date)}{copying ? ` · ${commonHour ? time : 'horas originales'}` : ''}</output>
+            <div>
+              <Dialog.Close className="bdg-action-btn">Cancelar</Dialog.Close>
+              <button type="button" className="bdg-action-btn bdg-action-primary" onClick={() => onConfirm(date, commonHour ? time : undefined)}>
+                {copying ? 'Confirmar copia' : 'Ir a la fecha'}
+              </button>
+            </div>
+          </footer>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -824,6 +1001,17 @@ function GesturePhone({
   onLog: (msg: string) => void;
 }) {
   const [day, setDay] = useState(TODAY);
+  const [{ logs }, setDiary] = useState(() => createDiaryState(LOGS));
+  const [selected, setSelected] = useState<ReadonlySet<number> | null>(null);
+  const [clipboard, setClipboard] = useState<CopiedFood[]>([]);
+  const [destination, setDestination] = useState<'copy' | 'date' | null>(null);
+  const phoneRef = useRef<HTMLDivElement>(null);
+  const chosen = selected ? selectedFoods(logs[day] ?? [], selected) : [];
+  const select = (ids: number[]) => setSelected((prev) => prev ? toggleFoods(prev, ids) : new Set(ids));
+  const registerCopy = (entries: CopiedFood[], target: number, targetHour?: string) => {
+    setDiary((state) => pasteFoods(state, target, entries, targetHour));
+    onLog(`${entries.length} ${entries.length === 1 ? 'alimento copiado' : 'alimentos copiados'} · ${dateLabel(target)} · ${targetHour ?? 'horas originales'}`);
+  };
   const [weights, setWeights] = useState<Record<number, number>>(INITIAL_WEIGHTS);
   const [add, setAdd] = useState<{ hour: string; how: string } | null>(null);
   const [weightOpen, setWeightOpen] = useState(false);
@@ -834,6 +1022,19 @@ function GesturePhone({
   const holdTimer = useRef<number | null>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
   const radialRef = useRef<HTMLDivElement>(null);
+  const radialClose = useRef<HTMLButtonElement>(null);
+  const radialTrigger = useRef<HTMLButtonElement | null>(null);
+  const batchHourDialog = overlay.kind === 'hour' && Boolean(overlay.purpose);
+  useLayoutEffect(() => {
+    if (batchHourDialog) {
+      radialClose.current?.focus({ preventScroll: true });
+    } else if (radialTrigger.current) {
+      const trigger = radialTrigger.current;
+      radialTrigger.current = null;
+      (trigger.isConnected ? trigger : plusRef.current)?.focus({ preventScroll: true });
+    }
+  }, [batchHourDialog]);
+
   const suppressClick = useRef(false);
   const hintId = useId();
 
@@ -861,7 +1062,11 @@ function GesturePhone({
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
   }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelGesture(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || destination) return;
+      if (overlay.kind !== 'none') cancelGesture();
+      else if (selected && phoneRef.current?.contains(document.activeElement)) setSelected(null);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
@@ -946,6 +1151,44 @@ function GesturePhone({
     toggleMenu();
   };
 
+  const openHour = (purpose: 'paste' | 'move', trigger: HTMLButtonElement) => {
+    radialTrigger.current = trigger;
+    setHour(null);
+    setOverlay({ kind: 'hour', mode: 'tap', purpose });
+  };
+
+  const onBatchRadialKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelGesture();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const choices = radialRef.current?.querySelectorAll<HTMLButtonElement>('button');
+    if (!choices?.length) return;
+    const first = choices[0];
+    const last = choices[choices.length - 1];
+    if ((e.shiftKey && e.target === first) || (!e.shiftKey && e.target === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus({ preventScroll: true });
+    }
+  };
+
+  const applyRadialHour = (h: number) => {
+    if (overlay.kind !== 'hour' || !overlay.purpose) {
+      openAdd(hh(h), 'Selector radial (toque)');
+      return;
+    }
+    if (overlay.purpose === 'paste') registerCopy(clipboard, day, hh(h));
+    else if (selected) {
+      setDiary((state) => changeSelectedFoods(state, day, selected, hh(h)));
+      setSelected(null);
+      onLog(`${chosen.length} ${chosen.length === 1 ? 'alimento movido' : 'alimentos movidos'} a las ${hh(h)}`);
+    }
+    cancelGesture();
+  };
+
   const activeIdx = hour !== null ? HOURS.indexOf(hour) : -1;
   const activeDeg = activeIdx >= 0 ? RADIAL_START_DEG + activeIdx * RADIAL_STEP_DEG : null;
   const activeSpokeStart = activeDeg !== null ? polar(RADIAL_CX, RADIAL_CX, RADIAL_R_IN, activeDeg) : null;
@@ -954,21 +1197,46 @@ function GesturePhone({
   return (
     <div className="bcr-board">
       <div className="bcr-board-label">{label}</div>
-      <div className="bcr-phone bdg-phone">
+      <div className="bcr-phone bdg-phone" ref={phoneRef}>
         {add ? (
           <AddPreview hour={add.hour} day={day} how={add.how} onBack={() => setAdd(null)} />
         ) : (
           <>
             <Diary
               day={day}
+              logs={logs}
               setDay={setDay}
+              chooseDate={() => setDestination('date')}
+              selected={selected}
+              canPaste={clipboard.length > 0}
+              blocked={batchHourDialog}
+              onSelect={select}
+              onPaste={(h) => registerCopy(clipboard, day, h)}
               forced={forced}
               macroMode={macroMode}
               onAddAt={(h) => openAdd(h, `+ del grupo de las ${h}`)}
               onEditFood={(name, h) => onLog(`Toque en alimento → Editar ${name} (${h})`)}
             />
+            {clipboard.length > 0 ? (
+              <div className="bdg-clipboard" data-concealed={selected ? '' : undefined} aria-hidden={Boolean(selected)} inert={Boolean(selected) || batchHourDialog}>
+                <button type="button" className="bdg-action-btn" aria-label="Vaciar portapapeles" onClick={() => setClipboard([])}><Icon d={I.close} size={17} /></button>
+                <span>{clipboard.length} {clipboard.length === 1 ? 'alimento copiado' : 'alimentos copiados'}</span>
+                <button type="button" className="bdg-action-btn bdg-action-primary" onClick={(e) => openHour('paste', e.currentTarget)}>Pegar en otra hora</button>
+              </div>
+            ) : null}
             {overlay.kind !== 'none' ? <div className="bdg-scrim" aria-hidden="true" onClick={cancelGesture} /> : null}
-            <TabBar overlay={overlay} actions={overlay.kind === 'menu' ? (
+            <TabBar overlay={overlay} blocked={batchHourDialog} selection={selected ? (
+              <SelectionBar count={chosen.length}
+                onClose={() => setSelected(null)}
+                onCopy={() => { setClipboard(chosen); setSelected(null); }}
+                onCopyTo={() => setDestination('copy')}
+                onMove={(trigger) => openHour('move', trigger)}
+                onDelete={() => {
+                  setDiary((state) => changeSelectedFoods(state, day, selected));
+                  setSelected(null);
+                  onLog(`${chosen.length} ${chosen.length === 1 ? 'alimento eliminado' : 'alimentos eliminados'}`);
+                }} />
+            ) : null} actions={overlay.kind === 'menu' ? (
               <div className="bdg-triad" role="group" aria-label="Acciones rápidas" aria-hidden={overlay.mode === 'swipe'} inert={overlay.mode === 'swipe'}>
                 <button type="button" className="bdg-triad-btn is-up"
                   style={{ backgroundColor: `color-mix(in srgb, var(--b-ink) ${feedback?.target === 'hour' ? Math.round(feedback.progress * 18) : 0}%, var(--b-surface))` }}
@@ -1009,6 +1277,10 @@ function GesturePhone({
           <div
             className="bdg-radial-overlay"
             aria-hidden={overlay.mode === 'gesture'}
+            role={batchHourDialog ? 'dialog' : undefined}
+            aria-modal={batchHourDialog || undefined}
+            aria-label={batchHourDialog ? overlay.purpose === 'move' ? 'Cambiar hora' : 'Pegar en otra hora' : undefined}
+            onKeyDown={batchHourDialog ? onBatchRadialKey : undefined}
             onClick={(e) => {
               if (overlay.mode === 'tap' && e.target === e.currentTarget) {
                 setOverlay({ kind: 'none' });
@@ -1048,10 +1320,10 @@ function GesturePhone({
                       tabIndex={overlay.mode === 'tap' ? 0 : -1}
                       className={`bdg-radial-node${isActive ? ' is-active' : ''}${isAnchor ? ' is-anchor' : ''}`}
                       style={{ left: `${pos.x / RADIAL_SIZE * 100}%`, top: `${pos.y / RADIAL_SIZE * 100}%` }}
-                      aria-label={`Agregar a las ${hh(h)}`}
+                      aria-label={`${overlay.purpose === 'paste' ? 'Pegar' : overlay.purpose === 'move' ? 'Mover' : 'Agregar'} a las ${hh(h)}`}
                       onMouseEnter={() => { if (overlay.mode === 'tap') setHour(h); }}
                       onFocus={() => { if (overlay.mode === 'tap') setHour(h); }}
-                      onClick={() => openAdd(hh(h), 'Selector radial (toque)')}
+                      onClick={() => applyRadialHour(h)}
                     >
                       {String(h).padStart(2, '0')}
                     </button>
@@ -1061,11 +1333,10 @@ function GesturePhone({
                 {overlay.mode === 'tap' ? (
                   <button
                     type="button"
+                    ref={radialClose}
                     className="bdg-radial-hub is-btn"
-                    onClick={() => {
-                      setOverlay({ kind: 'none' });
-                      setHour(null);
-                    }}
+                    aria-label="Cancelar"
+                    onClick={cancelGesture}
                   >
                     <span className="bdg-hub-hour">{hour !== null ? hh(hour) : '05–23'}</span>
                     {hour !== null ? <span className="bdg-hub-cap">{periodLabel(hour)}</span> : null}
@@ -1080,6 +1351,19 @@ function GesturePhone({
               </div>
             </div>
           </div>
+        ) : null}
+
+        {destination ? (
+          <DestinationSheet container={phoneRef} startDay={day} count={destination === 'copy' ? chosen.length : undefined}
+            onClose={() => setDestination(null)}
+            onConfirm={(target, targetHour) => {
+              if (destination === 'copy') {
+                registerCopy(chosen, target, targetHour);
+                setSelected(null);
+              }
+              setDay(target);
+              setDestination(null);
+            }} />
         ) : null}
 
         {weightOpen ? (
@@ -1121,7 +1405,7 @@ export function BalanceDiaryGestures() {
     <div className="bcr bdg" data-theme={dark ? 'dark' : 'light'}>
       <div className="bcr-toolbar">
         <div className="bcr-toolbar-title">
-          <strong>Balance · diario compacto, radial ascendente y macros P·C·G</strong>
+          <strong>Balance · diario compacto, selección y pegado</strong>
           <span>{MACRO_MODE_DESC[macroMode]}</span>
         </div>
         <Tabs.Root value={macroMode} onValueChange={(v) => setMacroMode(v as MacroMode)}>
@@ -1148,7 +1432,8 @@ export function BalanceDiaryGestures() {
             <li><strong>Dock:</strong> al abrir +, Peso y Ahora reemplazan la navegación a la misma altura; Elegir hora queda centrado arriba.</li>
             <li><strong>Desde el menú abierto:</strong> arrastra + sin levantar el dedo; vuelve al centro para corregir o baja para cancelar.</li>
             <li><strong>Macros en el diario:</strong> <em>Simple</em> muestra calorías por comida y porciones; <em>Con macros P·C·G</em> agrega macros monocromas configurables desde Configuración.</li>
-            <li><strong>Toque en alimento:</strong> queda reservado para editar la comida (sin acordeón).</li>
+            <li><strong>Alimentos:</strong> toca para editar o mantén pulsado un alimento o una hora para seleccionar.</li>
+            <li><strong>Copiar:</strong> pega en una hora visible, elige otra hora o usa Copiar a… para indicar la fecha y conservar las horas originales.</li>
             <li><strong>Toque en +:</strong> abre las 3 opciones (← Peso, ↑ Elegir hora, → Alimento ahora).</li>
             <li><strong>Swipe ← en +:</strong> abre directo el registro editorial de peso (sin fila de peso en el diario).</li>
             <li><strong>Swipe → en +:</strong> abre directo Agregar a la hora actual ({NOW}).</li>
