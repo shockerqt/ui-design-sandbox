@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Accordion } from '@base-ui/react/accordion';
 import { Dialog } from '@base-ui/react/dialog';
 import { Switch } from '@base-ui/react/switch';
 import { Tabs } from '@base-ui/react/tabs';
@@ -216,376 +217,446 @@ const ICONS = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Gráficos sincronizados (Firma visual: Calorías ↔ Peso en mismo eje X)      */
+/* Análisis · utilidades de cálculo                                           */
 /* -------------------------------------------------------------------------- */
 
-function SynchronizedTimeline({
+const KCAL_PER_KG = 7700;
+const GOAL_BAND = 0.1; // ±10% de tolerancia alrededor de la meta calórica
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const fmtDec = (n: number, digits = 2) =>
+  n.toLocaleString('es-CL', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const signed = (n: number, fmt: (v: number) => string) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmt(Math.abs(n))}`;
+
+type WindowStats = {
+  days: number;
+  loggedCount: number;
+  weighedCount: number;
+  avgKcal: number | null;
+  avgP: number;
+  avgC: number;
+  avgF: number;
+  inBandPct: number;
+  proteinHitDays: number;
+  lastTrend: number | null;
+  weeklyRate: number | null;
+  tdee: number | null;
+  dowAvg: number[];
+  weekendDelta: number | null;
+  longestGap: number;
+};
+
+function computeWindowStats(slice: DayPoint[]): WindowStats {
+  const logged = slice.filter((d) => d.kcal !== null);
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : 0);
+  const avgKcal = logged.length ? mean(logged.map((d) => d.kcal ?? 0)) : null;
+
+  // Pendiente de la tendencia EWMA por mínimos cuadrados (kg/día)
+  const pts = slice
+    .map((d, i) => (d.trendKg !== null ? { x: i, y: d.trendKg } : null))
+    .filter((p): p is { x: number; y: number } => p !== null);
+  let slopeKgPerDay: number | null = null;
+  if (pts.length >= 3) {
+    const mx = mean(pts.map((p) => p.x));
+    const my = mean(pts.map((p) => p.y));
+    const num = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
+    const den = pts.reduce((s, p) => s + (p.x - mx) ** 2, 0);
+    slopeKgPerDay = den > 0 ? num / den : null;
+  }
+  // Balance energético: gasto = ingesta − (Δpeso diario × 7.700 kcal/kg)
+  const tdee = avgKcal !== null && slopeKgPerDay !== null ? avgKcal - slopeKgPerDay * KCAL_PER_KG : null;
+
+  const dowBuckets = Array.from({ length: 7 }, () => ({ sum: 0, n: 0 }));
+  logged.forEach((d) => {
+    dowBuckets[d.weekday].sum += d.kcal ?? 0;
+    dowBuckets[d.weekday].n += 1;
+  });
+  const weekdayVals = logged.filter((d) => d.weekday < 5).map((d) => d.kcal ?? 0);
+  const weekendVals = logged.filter((d) => d.weekday >= 5).map((d) => d.kcal ?? 0);
+
+  let longestGap = 0;
+  let run = 0;
+  slice.forEach((d) => {
+    run = d.kcal === null ? run + 1 : 0;
+    longestGap = Math.max(longestGap, run);
+  });
+
+  return {
+    days: slice.length,
+    loggedCount: logged.length,
+    weighedCount: slice.filter((d) => d.weightKg !== null).length,
+    avgKcal,
+    avgP: mean(logged.map((d) => d.p)),
+    avgC: mean(logged.map((d) => d.c)),
+    avgF: mean(logged.map((d) => d.f)),
+    inBandPct: logged.length
+      ? Math.round((logged.filter((d) => Math.abs((d.kcal ?? 0) - GOAL.kcal) <= GOAL.kcal * GOAL_BAND).length / logged.length) * 100)
+      : 0,
+    proteinHitDays: logged.filter((d) => d.p >= GOAL.p * 0.9).length,
+    lastTrend: [...slice].reverse().find((d) => d.trendKg !== null)?.trendKg ?? null,
+    weeklyRate: slopeKgPerDay !== null ? slopeKgPerDay * 7 : null,
+    tdee,
+    dowAvg: dowBuckets.map((b) => (b.n ? Math.round(b.sum / b.n) : 0)),
+    weekendDelta: weekdayVals.length && weekendVals.length ? mean(weekendVals) - mean(weekdayVals) : null,
+    longestGap,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Lienzo compuesto: Peso (protagonista) + Calorías sobre el mismo eje X      */
+/* -------------------------------------------------------------------------- */
+
+function CompositeTimeline({
   slice,
-  showRawDots,
-  canPan,
+  canPanBack,
+  canPanForward,
   onPanDays,
   onOpenDay,
-  totalDays,
-  windowStartIdx,
-  windowCount,
-  onJumpWindow,
 }: {
   slice: DayPoint[];
-  showRawDots: boolean;
-  canPan: boolean;
+  canPanBack: boolean;
+  canPanForward: boolean;
   onPanDays: (deltaDays: number) => void;
   onOpenDay: (dateId: string) => void;
-  totalDays: number;
-  windowStartIdx: number;
-  windowCount: number;
-  onJumpWindow: (startIdx: number) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [measuredW, setMeasuredW] = useState(920);
+  const [W, setW] = useState(920);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{ startX: number; moved: boolean; accumPx: number } | null>(null);
+  const dragRef = useRef<{ lastX: number; totalPx: number; accumPx: number; panning: boolean } | null>(null);
 
+  // Ancho real del contenedor en px: viewBox 1:1 con el cursor, sin escalado ni desfase
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const update = () => {
-      const w = Math.floor(el.getBoundingClientRect().width);
-      if (w > 120) setMeasuredW(w);
-    };
-    update();
-    const ro = new ResizeObserver(update);
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.floor(entries[0].contentRect.width);
+      if (w > 120) setW(w);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const activeIdx = hoverIdx !== null && hoverIdx < slice.length ? hoverIdx : slice.length - 1;
-  const active = slice[activeIdx];
-
-  const W = measuredW;
-  const PAD_L = 48;
-  const PAD_R = 16;
+  const n = slice.length;
+  const PAD_L = 44;
+  const PAD_R = 14;
   const plotW = Math.max(80, W - PAD_L - PAD_R);
-  const xFor = (i: number) => PAD_L + (slice.length <= 1 ? plotW / 2 : (i / (slice.length - 1)) * plotW);
-  const stepW = plotW / Math.max(1, slice.length - 1);
+  const xFor = (i: number) => PAD_L + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+  const pxPerDay = plotW / Math.max(1, n - 1);
 
-  // Escala de Calorías
-  const CAL_H = 172;
-  const CAL_TOP = 14;
-  const CAL_BOT = 152;
-  const calMax = Math.max(GOAL.kcal * 1.25, ...slice.map((d) => d.kcal ?? 0));
-  const calY = (v: number) => CAL_BOT - (v / calMax) * (CAL_BOT - CAL_TOP);
-  const goalY = calY(GOAL.kcal);
+  // Zona de peso (protagonista) y zona de calorías integrada abajo
+  const WT_TOP = 18;
+  const WT_BOT = 214;
+  const CAL_TOP = 246;
+  const CAL_BOT = 326;
+  const H = 352;
 
-  const ma7Path = useMemo(() => {
-    let path = '';
-    slice.forEach((d, i) => {
-      if (d.ma7Kcal === null) return;
-      path += `${path ? 'L' : 'M'}${xFor(i).toFixed(1)} ${calY(d.ma7Kcal).toFixed(1)} `;
-    });
-    return path.trim();
-  }, [slice, calMax, W]);
-
-  // Escala de Peso
-  const WT_H = 166;
-  const WT_TOP = 16;
-  const WT_BOT = 136;
   const weights = slice.flatMap((d) => [d.weightKg, d.trendKg].filter((v): v is number => v !== null));
-  const minW = weights.length ? Math.floor((Math.min(...weights) - 0.5) * 2) / 2 : 75;
-  const maxW = weights.length ? Math.ceil((Math.max(...weights) + 0.5) * 2) / 2 : 83;
+  const minW = weights.length ? Math.floor((Math.min(...weights) - 0.3) * 2) / 2 : 75;
+  const maxW = weights.length ? Math.ceil((Math.max(...weights) + 0.3) * 2) / 2 : 83;
   const wtSpan = Math.max(1, maxW - minW);
   const wtY = (v: number) => WT_BOT - ((v - minW) / wtSpan) * (WT_BOT - WT_TOP);
+  const wtTicks = [minW, (minW + maxW) / 2, maxW];
 
-  const trendPath = useMemo(() => {
+  const calMax = Math.max(GOAL.kcal * (1 + GOAL_BAND) * 1.12, ...slice.map((d) => d.kcal ?? 0));
+  const calY = (v: number) => CAL_BOT - (v / calMax) * (CAL_BOT - CAL_TOP);
+  const bandTop = calY(GOAL.kcal * (1 + GOAL_BAND));
+  const bandBot = calY(GOAL.kcal * (1 - GOAL_BAND));
+
+  const linePath = (pick: (d: DayPoint) => number | null, y: (v: number) => number) => {
     let path = '';
     slice.forEach((d, i) => {
-      if (d.trendKg === null) return;
-      path += `${path ? 'L' : 'M'}${xFor(i).toFixed(1)} ${wtY(d.trendKg).toFixed(1)} `;
+      const v = pick(d);
+      if (v === null) return;
+      path += `${path ? 'L' : 'M'}${xFor(i).toFixed(1)} ${y(v).toFixed(1)} `;
     });
     return path.trim();
-  }, [slice, minW, maxW, W]);
+  };
+  const trendPath = linePath((d) => d.trendKg, wtY);
+  const ma7Path = linePath((d) => d.ma7Kcal, calY);
 
   const xTicks = useMemo(() => {
-    const count = slice.length <= 7 ? slice.length : 6;
-    const indices: number[] = [];
+    const count = n <= 7 ? n : Math.max(3, Math.min(7, Math.floor(plotW / 120)));
+    const out: number[] = [];
     for (let k = 0; k < count; k++) {
-      const idx = Math.round((k / Math.max(1, count - 1)) * (slice.length - 1));
-      if (!indices.includes(idx)) indices.push(idx);
+      const idx = Math.round((k / Math.max(1, count - 1)) * (n - 1));
+      if (!out.includes(idx)) out.push(idx);
     }
-    return indices;
-  }, [slice]);
+    return out;
+  }, [n, plotW]);
 
-  const indexFromPointer = (e: React.PointerEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = e.clientX - rect.left;
-    const ratio = (relX - PAD_L) / plotW;
-    return Math.max(0, Math.min(slice.length - 1, Math.round(ratio * (slice.length - 1))));
+  const indexFromClientX = (clientX: number) => {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return 0;
+    const ratio = (clientX - rect.left - PAD_L) / plotW;
+    return Math.max(0, Math.min(n - 1, Math.round(ratio * (n - 1))));
   };
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { startX: e.clientX, moved: false, accumPx: 0 };
-    if (canPan) setDragging(true);
+    dragRef.current = { lastX: e.clientX, totalPx: 0, accumPx: 0, panning: false };
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = dragRef.current;
-    if (d && canPan) {
-      const dx = e.clientX - d.startX;
-      if (Math.abs(dx) > 4) d.moved = true;
-      d.accumPx += dx;
-      d.startX = e.clientX;
-      const pxPerDay = Math.max(6, plotW / Math.max(1, slice.length - 1));
-      const wholeDays = Math.trunc(d.accumPx / pxPerDay);
-      if (wholeDays !== 0) {
-        d.accumPx -= wholeDays * pxPerDay;
-        // Arrastrar hacia la derecha muestra días más antiguos (desplaza ventana hacia atrás)
-        onPanDays(wholeDays);
-      }
+    if (!d) {
+      setHoverIdx(indexFromClientX(e.clientX));
       return;
     }
-    setHoverIdx(indexFromPointer(e));
+    const dx = e.clientX - d.lastX;
+    d.lastX = e.clientX;
+    d.totalPx += Math.abs(dx);
+    if (!d.panning && d.totalPx >= 5 && (canPanBack || canPanForward)) {
+      d.panning = true;
+      setDragging(true);
+    }
+    if (!d.panning) return;
+    d.accumPx += dx;
+    const step = Math.max(4, pxPerDay);
+    const wholeDays = Math.trunc(d.accumPx / step);
+    if (wholeDays !== 0) {
+      d.accumPx -= wholeDays * step;
+      // Arrastrar a la derecha trae días más antiguos
+      onPanDays(wholeDays);
+    }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+  const endDrag = (e: React.PointerEvent<SVGSVGElement>, commit: boolean) => {
     const d = dragRef.current;
     dragRef.current = null;
     setDragging(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    if (d && !d.moved) {
-      const idx = indexFromPointer(e);
-      onOpenDay(slice[idx].dateId);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (commit && d && d.totalPx < 5) onOpenDay(slice[indexFromClientX(e.clientX)].dateId);
+    else setHoverIdx(indexFromClientX(e.clientX));
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    const cur = hoverIdx ?? n - 1;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const next = cur + (e.key === 'ArrowLeft' ? -1 : 1);
+      if (next < 0 && canPanBack) onPanDays(1);
+      else if (next > n - 1 && canPanForward) onPanDays(-1);
+      else setHoverIdx(Math.max(0, Math.min(n - 1, next)));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      onOpenDay(slice[cur].dateId);
+    } else if (e.key === 'Escape') {
+      setHoverIdx(null);
     }
   };
 
-  const kcalDelta = active?.kcal !== null ? active.kcal - GOAL.kcal : null;
-  const barW = Math.max(2, Math.min(28, (plotW / Math.max(1, slice.length)) * 0.62));
-  const svgCursor = canPan ? (dragging ? 'grabbing' : 'grab') : 'crosshair';
-  const maxStart = Math.max(0, totalDays - windowCount);
+  const active = hoverIdx !== null && hoverIdx < n ? slice[hoverIdx] : null;
+  const ax = hoverIdx !== null ? xFor(hoverIdx) : 0;
+  const flip = ax + 250 > W;
+  const kcalDelta = active && active.kcal !== null ? active.kcal - GOAL.kcal : null;
+  const barW = Math.max(1.5, Math.min(9, pxPerDay * 0.48));
+  const rawR = n > 90 ? 2 : n > 30 ? 2.6 : 3.4;
 
   return (
-    <section className="bw-card bw-timeline-card" aria-label="Calorías y tendencia de peso sincronizadas">
-      {/* Barra inspectora unificada */}
-      <div className="bw-inspector" aria-live="polite">
-        <div className="bw-inspector-date">{active.labelLong}</div>
-        <div className="bw-inspector-metrics">
-          <span className="bw-inspector-item">
-            <span className="bw-quiet">Calorías</span>
-            <strong>{active.kcal !== null ? `${fmtInt(active.kcal)} kcal` : 'Sin registro'}</strong>
-            {kcalDelta !== null && (
-              <span className="bw-quiet" style={{ fontSize: 13 }}>
-                ({kcalDelta > 0 ? '+' : '−'}{fmtInt(Math.abs(kcalDelta))})
-              </span>
-            )}
-          </span>
-          <span className="bw-inspector-item">
-            <span className="bw-quiet">Tendencia</span>
-            <strong style={{ color: 'var(--b-protein)' }}>
-              {active.trendKg !== null ? `${fmtKg(active.trendKg)} kg` : '—'}
-            </strong>
-          </span>
-          <span className="bw-inspector-item">
-            <span className="bw-quiet">Báscula</span>
-            <strong>{active.weightKg !== null ? `${fmtKg(active.weightKg)} kg` : '—'}</strong>
-          </span>
-          {active.kcal !== null && (
-            <span className="bw-inspector-item bw-quiet" style={{ fontSize: 13 }}>
-              {active.p}P · {active.c}C · {active.f}G
+    <div ref={wrapRef} className={`bw-canvas ${dragging ? 'is-dragging' : ''} ${canPanBack || canPanForward ? 'is-pannable' : ''}`}>
+      <svg
+        width={W}
+        height={H}
+        viewBox={`0 0 ${W} ${H}`}
+        className="bw-svg"
+        style={{ width: W, height: H, touchAction: 'pan-y' }}
+        tabIndex={0}
+        role="img"
+        aria-label={`Tendencia de peso y calorías diarias del ${slice[0].labelShort} al ${slice[n - 1].labelShort}. Flechas para recorrer días, Enter para abrir en Diario.`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => endDrag(e, true)}
+        onPointerCancel={(e) => endDrag(e, false)}
+        onPointerLeave={() => { if (!dragRef.current) setHoverIdx(null); }}
+        onKeyDown={handleKeyDown}
+        onBlur={() => setHoverIdx(null)}
+      >
+        {/* Guías de peso */}
+        {wtTicks.map((t) => (
+          <g key={t}>
+            <line x1={PAD_L} x2={W - PAD_R} y1={wtY(t)} y2={wtY(t)} stroke="var(--b-track)" strokeWidth={1} />
+            <text x={PAD_L - 10} y={wtY(t) + 4} textAnchor="end" className="bw-axis-text">{fmtKg(t)}</text>
+          </g>
+        ))}
+
+        {/* Banda de tolerancia de meta calórica (±10%) */}
+        <rect x={PAD_L} y={bandTop} width={plotW} height={Math.max(1, bandBot - bandTop)} fill="var(--b-goal)" opacity={0.14} rx={3} />
+        <text x={PAD_L - 10} y={(bandTop + bandBot) / 2 + 4} textAnchor="end" className="bw-axis-text">{fmtInt(GOAL.kcal)}</text>
+
+        {/* Crosshair compartido por ambas zonas */}
+        {active && <line x1={ax} x2={ax} y1={WT_TOP - 6} y2={CAL_BOT} stroke="var(--b-line-strong)" strokeWidth={1} />}
+
+        {/* Barras finas de calorías */}
+        {slice.map((d, i) => {
+          if (d.kcal === null) {
+            return <rect key={d.dateId} x={xFor(i) - barW / 2} y={CAL_BOT - 2} width={barW} height={2} fill="var(--b-bar-empty)" />;
+          }
+          const isActive = active?.dateId === d.dateId;
+          const over = d.kcal > GOAL.kcal * (1 + GOAL_BAND);
+          return (
+            <rect
+              key={d.dateId}
+              x={xFor(i) - barW / 2}
+              y={calY(d.kcal)}
+              width={barW}
+              height={Math.max(2, CAL_BOT - calY(d.kcal))}
+              rx={Math.min(2, barW / 2)}
+              fill={isActive ? 'var(--b-ink)' : over ? 'var(--b-carbs)' : 'var(--b-bar)'}
+              opacity={isActive ? 1 : active ? 0.45 : 0.7}
+            />
+          );
+        })}
+
+        {/* Promedio móvil 7d (sutil) */}
+        {ma7Path && <path d={ma7Path} fill="none" stroke="var(--b-ink)" strokeOpacity={0.5} strokeWidth={1.5} strokeLinejoin="round" />}
+
+        {/* Báscula diaria: siempre visible, sutil */}
+        {slice.map((d, i) =>
+          d.weightKg === null ? null : (
+            <circle key={d.dateId} cx={xFor(i)} cy={wtY(d.weightKg)} r={rawR} fill="var(--b-protein)" opacity={0.25} />
+          ),
+        )}
+
+        {/* Tendencia EWMA (protagonista) */}
+        {trendPath && (
+          <path d={trendPath} fill="none" stroke="var(--b-protein)" strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
+        )}
+
+        {/* Marcadores activos */}
+        {active && active.weightKg !== null && (
+          <circle cx={ax} cy={wtY(active.weightKg)} r={rawR + 1} fill="var(--b-protein)" opacity={0.7} />
+        )}
+        {active && active.trendKg !== null && (
+          <circle cx={ax} cy={wtY(active.trendKg)} r={5} fill="var(--b-surface)" stroke="var(--b-protein)" strokeWidth={2.75} />
+        )}
+
+        {/* Eje X compartido */}
+        {xTicks.map((idx) => (
+          <text
+            key={idx}
+            x={xFor(idx)}
+            y={H - 6}
+            textAnchor={idx === 0 && n > 1 ? 'start' : idx === n - 1 && n > 1 ? 'end' : 'middle'}
+            className="bw-axis-text"
+          >
+            {slice[idx].labelShort}
+          </text>
+        ))}
+      </svg>
+
+      {active && !dragging && (
+        <div
+          className="bw-tip"
+          style={{ left: ax, transform: flip ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)' }}
+          aria-hidden="true"
+        >
+          <div className="bw-tip-date">{cap(active.labelLong)}</div>
+          <div className="bw-tip-row">
+            <span className="bw-tip-key"><i className="bw-tip-swatch is-trend" />Tendencia</span>
+            <strong>{active.trendKg !== null ? `${fmtKg(active.trendKg)} kg` : '—'}</strong>
+          </div>
+          <div className="bw-tip-row">
+            <span className="bw-tip-key"><i className="bw-tip-swatch is-raw" />Báscula</span>
+            <span>{active.weightKg !== null ? `${fmtKg(active.weightKg)} kg` : 'Sin pesaje'}</span>
+          </div>
+          <div className="bw-tip-row">
+            <span className="bw-tip-key"><i className="bw-tip-swatch is-kcal" />Calorías</span>
+            <span>
+              {active.kcal !== null ? <strong>{fmtInt(active.kcal)}</strong> : 'Sin registro'}
+              {kcalDelta !== null && <span className="bw-quiet"> {signed(kcalDelta, fmtInt)} vs meta</span>}
             </span>
+          </div>
+          {active.kcal !== null && (
+            <div className="bw-tip-macros">
+              <span><i style={{ background: 'var(--b-protein)' }} />{active.p} g P</span>
+              <span><i style={{ background: 'var(--b-carbs)' }} />{active.c} g C</span>
+              <span><i style={{ background: 'var(--b-fat)' }} />{active.f} g G</span>
+            </div>
           )}
-        </div>
-        <button type="button" className="bw-inspector-cta" onClick={() => onOpenDay(active.dateId)}>
-          Abrir día en Diario →
-        </button>
-      </div>
-
-      {/* Gráfico superior: Calorías en el tiempo */}
-      <div className="bw-chart-block">
-        <div className="bw-chart-head">
-          <div className="bw-chart-title">Calorías en el tiempo</div>
-          <div className="bw-chart-legend">
-            <span className="bw-legend-item"><span className="bw-legend-line" /> Promedio móvil 7d</span>
-            <span className="bw-legend-item"><span className="bw-legend-line is-dashed" /> Meta {fmtInt(GOAL.kcal)} kcal</span>
-          </div>
-        </div>
-        <div ref={wrapRef} className="bw-svg-wrap">
-          <svg
-            width={W}
-            height={CAL_H}
-            viewBox={`0 0 ${W} ${CAL_H}`}
-            className="bw-svg"
-            style={{ width: W, height: CAL_H, cursor: svgCursor, touchAction: 'none' }}
-            role="img"
-            aria-label="Calorías diarias y promedio móvil de 7 días"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={() => { if (!dragRef.current) setHoverIdx(null); }}
-          >
-            {/* Guías horizontales */}
-            {[0, Math.round(GOAL.kcal / 2), GOAL.kcal].map((tick) => (
-              <g key={tick}>
-                <line
-                  x1={PAD_L}
-                  x2={W - PAD_R}
-                  y1={calY(tick)}
-                  y2={calY(tick)}
-                  stroke={tick === GOAL.kcal ? 'var(--b-goal)' : 'var(--b-track)'}
-                  strokeWidth={tick === GOAL.kcal ? 1.5 : 1}
-                  strokeDasharray={tick === GOAL.kcal ? '5 4' : undefined}
-                />
-                <text x={PAD_L - 8} y={calY(tick) + 4} textAnchor="end" fontSize={11} fill="var(--b-ink-2)">
-                  {tick === 0 ? '0' : fmtInt(tick)}
-                </text>
-              </g>
-            ))}
-
-            {/* Línea guía de meta */}
-            <line x1={PAD_L} x2={W - PAD_R} y1={goalY} y2={goalY} stroke="var(--b-goal)" strokeWidth={1.5} strokeDasharray="5 4" />
-
-            {/* Crosshair vertical */}
-            <line x1={xFor(activeIdx)} x2={xFor(activeIdx)} y1={CAL_TOP} y2={CAL_BOT} stroke="var(--b-line-strong)" strokeWidth={1} />
-
-            {/* Barras diarias */}
-            {slice.map((d, i) => {
-              const cx = xFor(i);
-              const isSelected = i === activeIdx;
-              const h = d.kcal !== null ? Math.max(3, CAL_BOT - calY(d.kcal)) : 3;
-              const y = CAL_BOT - h;
-              const fill =
-                d.kcal === null
-                  ? 'var(--b-bar-empty)'
-                  : isSelected
-                    ? 'var(--b-ink)'
-                    : d.kcal > GOAL.kcal * 1.08
-                      ? 'var(--b-carbs)'
-                      : 'var(--b-bar)';
-              return (
-                <rect
-                  key={d.dateId}
-                  x={cx - barW / 2}
-                  y={y}
-                  width={barW}
-                  height={h}
-                  rx={Math.min(4, barW / 2)}
-                  fill={fill}
-                  opacity={d.kcal === null ? 0.55 : isSelected ? 1 : 0.72}
-                />
-              );
-            })}
-
-            {/* Promedio móvil 7d */}
-            {ma7Path && (
-              <path d={ma7Path} fill="none" stroke="var(--b-ink)" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
-            )}
-
-            {/* Punto activo sobre MA7 */}
-            {active.ma7Kcal !== null && (
-              <circle cx={xFor(activeIdx)} cy={calY(active.ma7Kcal)} r={4.5} fill="var(--b-surface)" stroke="var(--b-ink)" strokeWidth={2.4} />
-            )}
-          </svg>
-        </div>
-      </div>
-
-      <div className="bw-chart-divider" />
-
-      {/* Gráfico inferior: Tendencia de peso en el mismo eje X */}
-      <div className="bw-chart-block">
-        <div className="bw-chart-head">
-          <div className="bw-chart-title">Tendencia de peso</div>
-          <div className="bw-chart-legend">
-            <span className="bw-legend-item"><span className="bw-legend-line is-weight" /> Tendencia suavizada (EWMA)</span>
-            {showRawDots && <span className="bw-legend-item"><span className="bw-legend-dot" /> Registro diario</span>}
-          </div>
-        </div>
-        <div className="bw-svg-wrap">
-          <svg
-            width={W}
-            height={WT_H}
-            viewBox={`0 0 ${W} ${WT_H}`}
-            className="bw-svg"
-            style={{ width: W, height: WT_H, cursor: svgCursor, touchAction: 'none' }}
-            role="img"
-            aria-label="Tendencia de peso suavizada y registros diarios"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={() => { if (!dragRef.current) setHoverIdx(null); }}
-          >
-            {/* Guías de peso */}
-            {[minW, (minW + maxW) / 2, maxW].map((tick) => (
-              <g key={tick}>
-                <line x1={PAD_L} x2={W - PAD_R} y1={wtY(tick)} y2={wtY(tick)} stroke="var(--b-track)" strokeWidth={1} />
-                <text x={PAD_L - 8} y={wtY(tick) + 4} textAnchor="end" fontSize={11} fill="var(--b-ink-2)">
-                  {fmtKg(tick)}
-                </text>
-              </g>
-            ))}
-
-            {/* Crosshair sincronizado */}
-            <line x1={xFor(activeIdx)} x2={xFor(activeIdx)} y1={WT_TOP} y2={WT_BOT} stroke="var(--b-line-strong)" strokeWidth={1} />
-
-            {/* Puntos diarios crudos */}
-            {showRawDots &&
-              slice.map((d, i) =>
-                d.weightKg === null ? null : (
-                  <circle
-                    key={d.dateId}
-                    cx={xFor(i)}
-                    cy={wtY(d.weightKg)}
-                    r={i === activeIdx ? 4.5 : slice.length > 90 ? 2.2 : 3.2}
-                    fill="var(--b-protein)"
-                    opacity={i === activeIdx ? 0.95 : 0.35}
-                  />
-                ),
-              )}
-
-            {/* Curva EWMA */}
-            {trendPath && (
-              <path d={trendPath} fill="none" stroke="var(--b-protein)" strokeWidth={2.8} strokeLinejoin="round" strokeLinecap="round" />
-            )}
-
-            {/* Punto activo sobre curva tendencia */}
-            {active.trendKg !== null && (
-              <circle cx={xFor(activeIdx)} cy={wtY(active.trendKg)} r={5} fill="var(--b-surface)" stroke="var(--b-protein)" strokeWidth={2.8} />
-            )}
-
-            {/* Eje X compartido */}
-            {xTicks.map((idx) => (
-              <text key={idx} x={xFor(idx)} y={WT_H - 6} textAnchor="middle" fontSize={11} fill="var(--b-ink-2)">
-                {slice[idx].labelShort}
-              </text>
-            ))}
-          </svg>
-        </div>
-      </div>
-
-      {/* Deslizador de ventana sobre el historial */}
-      {maxStart > 0 && (
-        <div className="bw-scrubber">
-          <span className="bw-quiet" style={{ fontSize: 12 }}>
-            Arrastra los gráficos o usa el deslizador para mover la ventana
-          </span>
-          <input
-            type="range"
-            className="bw-range-input"
-            aria-label="Posición de la ventana de tiempo en el historial"
-            min={0}
-            max={maxStart}
-            value={windowStartIdx}
-            onChange={(e) => onJumpWindow(Number(e.target.value))}
-          />
+          <div className="bw-tip-hint">Click para abrir día en Diario</div>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Vista: Análisis                                                            */
+/* Mini indicadores para Insights                                             */
+/* -------------------------------------------------------------------------- */
+
+function MiniBars({ values, goal }: { values: number[]; goal: number }) {
+  const max = Math.max(goal * 1.2, ...values);
+  const w = 64;
+  const h = 26;
+  const bw = w / values.length - 3;
+  const goalY = h - (goal / max) * h;
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" className="bw-mini">
+      <line x1={0} x2={w} y1={goalY} y2={goalY} stroke="var(--b-goal)" strokeOpacity={0.6} />
+      {values.map((v, i) => {
+        const bh = Math.max(2, (v / max) * h);
+        return (
+          <rect key={i} x={i * (bw + 3) + 1.5} y={h - bh} width={bw} height={bh} rx={1.5} fill={i >= 5 ? 'var(--b-carbs)' : 'var(--b-bar)'} />
+        );
+      })}
+    </svg>
+  );
+}
+
+function MiniRing({ ratio }: { ratio: number }) {
+  const r = 10;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, ratio));
+  return (
+    <svg width={64} height={26} viewBox="0 0 64 26" aria-hidden="true" className="bw-mini">
+      <circle cx={13} cy={13} r={r} fill="none" stroke="var(--b-track)" strokeWidth={4} />
+      <circle
+        cx={13}
+        cy={13}
+        r={r}
+        fill="none"
+        stroke="var(--b-protein)"
+        strokeWidth={4}
+        strokeDasharray={`${c * clamped} ${c}`}
+        strokeLinecap="round"
+        transform="rotate(-90 13 13)"
+      />
+      <text x={30} y={17.5} className="bw-mini-text">{Math.round(ratio * 100)}%</text>
+    </svg>
+  );
+}
+
+function MiniStrip({ slice }: { slice: DayPoint[] }) {
+  const last = slice.slice(-14);
+  const cw = 64 / 14;
+  return (
+    <svg width={64} height={26} viewBox="0 0 64 26" aria-hidden="true" className="bw-mini">
+      {last.map((d, i) => (
+        <rect
+          key={d.dateId}
+          x={i * cw + 0.5}
+          y={d.kcal !== null ? 6 : 15}
+          width={cw - 1.5}
+          height={d.kcal !== null ? 14 : 5}
+          rx={1}
+          fill={d.kcal !== null ? 'var(--b-ink)' : 'var(--b-bar-empty)'}
+          opacity={d.kcal !== null ? 0.75 : 1}
+        />
+      ))}
+    </svg>
+  );
+}
+
+const Chevron = () => (
+  <svg className="bw-insight-chev" aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
+
+/* -------------------------------------------------------------------------- */
+/* Vista: Análisis (Veredicto → Evidencia → Detalle)                          */
 /* -------------------------------------------------------------------------- */
 
 function AnalyticsView({
@@ -597,61 +668,93 @@ function AnalyticsView({
 }) {
   const [range, setRange] = useState<RangeKey>('30');
   const [endOffset, setEndOffset] = useState(0);
-  const [showRawDots, setShowRawDots] = useState(true);
 
   const count = Number(range);
   const maxOffset = Math.max(0, days.length - count);
-  const clampedOffset = Math.min(maxOffset, Math.max(0, endOffset));
-  const endIdx = days.length - clampedOffset;
+  const offset = Math.min(maxOffset, Math.max(0, endOffset));
+  const endIdx = days.length - offset;
   const startIdx = Math.max(0, endIdx - count);
   const slice = useMemo(() => days.slice(startIdx, endIdx), [days, startIdx, endIdx]);
+  const prevSlice = useMemo(() => days.slice(Math.max(0, startIdx - count), startIdx), [days, startIdx, count]);
 
-  const stepDays = count <= 7 ? 7 : count <= 30 ? 15 : 30;
+  const stepDays = count <= 30 ? 7 : 30;
   const shiftWindow = (deltaOffset: number) => {
-    setEndOffset((cur) => Math.min(maxOffset, Math.max(0, cur + deltaOffset)));
+    setEndOffset((cur) => Math.min(maxOffset, Math.max(0, Math.min(maxOffset, cur) + deltaOffset)));
   };
 
-  const stats = useMemo(() => {
-    const logged = slice.filter((d) => d.kcal !== null);
-    const avgKcal = logged.length ? logged.reduce((s, d) => s + (d.kcal ?? 0), 0) / logged.length : 0;
-    const avgP = logged.length ? logged.reduce((s, d) => s + d.p, 0) / logged.length : 0;
-    const avgC = logged.length ? logged.reduce((s, d) => s + d.c, 0) / logged.length : 0;
-    const avgF = logged.length ? logged.reduce((s, d) => s + d.f, 0) / logged.length : 0;
-    const withinTarget = logged.filter((d) => Math.abs((d.kcal ?? 0) - GOAL.kcal) <= GOAL.kcal * 0.1).length;
+  const s = useMemo(() => computeWindowStats(slice), [slice]);
+  const prev = useMemo(() => (prevSlice.length === count ? computeWindowStats(prevSlice) : null), [prevSlice, count]);
 
-    const firstTrend = slice.find((d) => d.trendKg !== null)?.trendKg ?? null;
-    const lastTrend = [...slice].reverse().find((d) => d.trendKg !== null)?.trendKg ?? null;
-    const deltaKg = firstTrend !== null && lastTrend !== null ? lastTrend - firstTrend : null;
-    const weeklyRate = deltaKg !== null ? deltaKg / Math.max(1, count / 7) : null;
+  /* ---- 1 · Veredicto ---- */
+  const rate = s.weeklyRate;
+  const direction = rate === null ? null : Math.abs(rate) < 0.05 ? 'stable' : rate < 0 ? 'down' : 'up';
+  const periodLabel =
+    offset === 0
+      ? count === 180 ? 'En los últimos 6 meses' : `En los últimos ${count} días`
+      : `Entre el ${slice[0].labelShort} y el ${slice[slice.length - 1].labelShort}`;
 
-    // Promedio por día de la semana
-    const dowBuckets = Array.from({ length: 7 }, () => ({ sum: 0, n: 0 }));
-    logged.forEach((d) => {
-      dowBuckets[d.weekday].sum += d.kcal ?? 0;
-      dowBuckets[d.weekday].n += 1;
-    });
-    const dowAvg = dowBuckets.map((b) => (b.n ? Math.round(b.sum / b.n) : 0));
+  const metrics: { label: string; value: string; unit: string; delta: string | null }[] = [
+    {
+      label: 'Peso tendencia',
+      value: s.lastTrend !== null ? fmtKg(s.lastTrend) : '—',
+      unit: 'kg',
+      delta: prev && prev.lastTrend !== null && s.lastTrend !== null ? `${signed(s.lastTrend - prev.lastTrend, fmtKg)} kg` : null,
+    },
+    {
+      label: 'Ingesta promedio',
+      value: s.avgKcal !== null ? fmtInt(s.avgKcal) : '—',
+      unit: 'kcal/día',
+      delta: prev && prev.avgKcal !== null && s.avgKcal !== null ? `${signed(Math.round(s.avgKcal - prev.avgKcal), fmtInt)} kcal` : null,
+    },
+    {
+      label: 'Días registrados',
+      value: String(s.loggedCount),
+      unit: `de ${count}`,
+      delta: prev ? `${signed(s.loggedCount - prev.loggedCount, String)} días` : null,
+    },
+  ];
 
-    const macroKcal = Math.max(1, avgP * 4 + avgC * 4 + avgF * 9);
-    return {
-      loggedCount: logged.length,
-      avgKcal,
-      avgP,
-      avgC,
-      avgF,
-      adherencePct: logged.length ? Math.round((withinTarget / logged.length) * 100) : 0,
-      lastTrend,
-      deltaKg,
-      weeklyRate,
-      dowAvg,
-      pPct: Math.round(((avgP * 4) / macroKcal) * 100),
-      cPct: Math.round(((avgC * 4) / macroKcal) * 100),
-      fPct: Math.round(((avgF * 9) / macroKcal) * 100),
-    };
-  }, [slice, count]);
+  /* ---- 3 · Insights con opinión ---- */
+  const wkDelta = s.weekendDelta;
+  const weekendCopy =
+    wkDelta === null
+      ? 'Aún no hay suficientes días registrados para comparar semana y fin de semana.'
+      : wkDelta > 150
+        ? `Sábado y domingo promedian ${signed(Math.round(wkDelta), fmtInt)} kcal sobre lunes–viernes. Eso le resta unos ${fmtDec((wkDelta * 2) / KCAL_PER_KG)} kg a tu progreso cada semana.`
+        : wkDelta < -150
+          ? `Comes ${fmtInt(Math.abs(wkDelta))} kcal menos los fines de semana. Si es intencional funciona; si no, quizá estás saltándote comidas.`
+          : `Tu ingesta es pareja toda la semana (${signed(Math.round(wkDelta), fmtInt)} kcal el fin de semana). No hay desvío que corregir.`;
 
-  const dowMax = Math.max(GOAL.kcal * 1.2, ...stats.dowAvg);
-  const dowGoalBottom = Math.round((GOAL.kcal / dowMax) * 116);
+  const proteinRatio = s.avgP / GOAL.p;
+  const proteinCopy =
+    s.loggedCount === 0
+      ? 'Sin días registrados en este periodo.'
+      : proteinRatio >= 0.95
+        ? `Proteína en meta: ${Math.round(s.avgP)} g/día y ${s.proteinHitDays} de ${s.loggedCount} días sobre el 90%. Bien para conservar músculo en déficit.`
+        : `Proteína corta: ${Math.round(s.avgP)} de ${GOAL.p} g/día y solo ${s.proteinHitDays} de ${s.loggedCount} días sobre el 90%. Una porción magra extra al almuerzo lo cierra.`;
+
+  const consistencyCopy =
+    s.days && s.loggedCount / s.days >= 0.9
+      ? `Registraste ${s.loggedCount} de ${s.days} días y te pesaste ${s.weighedCount} veces. Datos sólidos: la tendencia y el gasto estimado son confiables.`
+      : `Registraste ${s.loggedCount} de ${s.days} días (hueco más largo: ${s.longestGap} ${s.longestGap === 1 ? 'día' : 'días'}). Bajo el 90% el gasto estimado pierde precisión.`;
+
+  const macroKcal = Math.max(1, s.avgP * 4 + s.avgC * 4 + s.avgF * 9);
+  const split = {
+    p: Math.round(((s.avgP * 4) / macroKcal) * 100),
+    c: Math.round(((s.avgC * 4) / macroKcal) * 100),
+    f: Math.round(((s.avgF * 9) / macroKcal) * 100),
+  };
+  // Micronutrientes: solo parte del catálogo los informa → "parcial"; sin fuente → "Sin datos"
+  const hasLogs = s.loggedCount > 0;
+  const micros: { name: string; val: string | null; partial: boolean }[] = [
+    { name: 'Fibra', val: hasLogs ? `${Math.round(s.avgC * 0.11)} g` : null, partial: true },
+    { name: 'Sodio', val: hasLogs ? `${fmtInt(Math.round((s.avgKcal ?? 0) / 10) * 10)} mg` : null, partial: true },
+    { name: 'Azúcares', val: hasLogs ? `${Math.round(s.avgC * 0.17)} g` : null, partial: true },
+    { name: 'Vitamina D', val: null, partial: false },
+  ];
+
+  const dowMax = Math.max(GOAL.kcal * 1.25, ...s.dowAvg);
+  const dowPx = (v: number) => Math.round((v / dowMax) * 120);
 
   return (
     <>
@@ -666,200 +769,224 @@ function AnalyticsView({
           <div className="bw-window-nav" role="group" aria-label="Mover ventana de tiempo">
             <button
               type="button"
-              className="bw-icon-btn"
+              className="bw-ghost-btn"
               aria-label={`Retroceder ${stepDays} días`}
-              disabled={clampedOffset >= maxOffset}
+              disabled={offset >= maxOffset}
               onClick={() => shiftWindow(stepDays)}
             >
               <Icon d={ICONS.back} size={16} />
             </button>
+            {offset > 0 && (
+              <button type="button" className="bw-ghost-btn is-text" onClick={() => setEndOffset(0)}>
+                Hoy
+              </button>
+            )}
             <button
               type="button"
-              className="bw-btn"
-              style={{ minHeight: 40, padding: '0 12px' }}
-              disabled={clampedOffset === 0}
-              onClick={() => setEndOffset(0)}
-            >
-              Hoy
-            </button>
-            <button
-              type="button"
-              className="bw-icon-btn"
+              className="bw-ghost-btn"
               aria-label={`Avanzar ${stepDays} días`}
-              disabled={clampedOffset <= 0}
+              disabled={offset <= 0}
               onClick={() => shiftWindow(-stepDays)}
             >
               <Icon d={ICONS.next} size={16} />
             </button>
           </div>
-          <label className="bw-switch">
-            <Switch.Root className="bw-switch-root" checked={showRawDots} onCheckedChange={setShowRawDots}>
-              <Switch.Thumb className="bw-switch-thumb" />
-            </Switch.Root>
-            Puntos diarios
-          </label>
           <Tabs.Root value={range} onValueChange={(v) => setRange(String(v) as RangeKey)}>
             <Tabs.List className="bw-seg" aria-label="Periodo de análisis">
-              <Tabs.Tab value="7" className="bw-seg-tab">7 días</Tabs.Tab>
-              <Tabs.Tab value="30" className="bw-seg-tab">30 días</Tabs.Tab>
-              <Tabs.Tab value="90" className="bw-seg-tab">90 días</Tabs.Tab>
-              <Tabs.Tab value="180" className="bw-seg-tab">6 meses</Tabs.Tab>
+              <Tabs.Tab value="7" className="bw-seg-tab">7d</Tabs.Tab>
+              <Tabs.Tab value="30" className="bw-seg-tab">30d</Tabs.Tab>
+              <Tabs.Tab value="90" className="bw-seg-tab">90d</Tabs.Tab>
+              <Tabs.Tab value="180" className="bw-seg-tab">6m</Tabs.Tab>
             </Tabs.List>
           </Tabs.Root>
         </div>
       </header>
 
-      {/* Tira editorial de 4 métricas clave */}
-      <section className="bw-card bw-kpi-strip" aria-label="Indicadores del periodo">
-        <div className="bw-kpi">
-          <span className="bw-kpi-label">Peso tendencia</span>
-          <div className="bw-kpi-val">
-            {stats.lastTrend !== null ? fmtKg(stats.lastTrend) : '—'}
-            <span className="bw-kpi-unit">kg</span>
-          </div>
-          <span className="bw-kpi-meta">
-            {stats.deltaKg !== null
-              ? `${stats.deltaKg > 0 ? '+' : '−'}${fmtKg(Math.abs(stats.deltaKg))} kg (${stats.weeklyRate !== null ? `${stats.weeklyRate > 0 ? '+' : '−'}${Math.abs(stats.weeklyRate).toFixed(2).replace('.', ',')} kg/sem` : ''})`
-              : 'Sin suficientes datos'}
-          </span>
-        </div>
-
-        <div className="bw-kpi">
-          <span className="bw-kpi-label">Promedio calórico</span>
-          <div className="bw-kpi-val">
-            {fmtInt(stats.avgKcal)}
-            <span className="bw-kpi-unit">kcal</span>
-          </div>
-          <span className="bw-kpi-meta">
-            {stats.avgKcal <= GOAL.kcal
-              ? `−${fmtInt(GOAL.kcal - stats.avgKcal)} bajo meta de ${fmtInt(GOAL.kcal)}`
-              : `+${fmtInt(stats.avgKcal - GOAL.kcal)} sobre meta de ${fmtInt(GOAL.kcal)}`}
-          </span>
-        </div>
-
-        <div className="bw-kpi">
-          <span className="bw-kpi-label">Consistencia</span>
-          <div className="bw-kpi-val">
-            {stats.loggedCount}
-            <span className="bw-kpi-unit">/ {count} días</span>
-          </div>
-          <span className="bw-kpi-meta">{stats.adherencePct}% dentro de ±10% de la meta</span>
-        </div>
-
-        <div className="bw-kpi">
-          <span className="bw-kpi-label">Proteína promedio</span>
-          <div className="bw-kpi-val">
-            {Math.round(stats.avgP)}
-            <span className="bw-kpi-unit">g/día</span>
-          </div>
-          <span className="bw-kpi-meta">{Math.round((stats.avgP / GOAL.p) * 100)}% de tu meta ({GOAL.p} g)</span>
-        </div>
+      {/* 1 · Veredicto */}
+      <section className="bw-verdict" aria-label="Lectura del periodo">
+        <p className="bw-verdict-lead" aria-live="polite">
+          {direction === null || s.avgKcal === null ? (
+            <>Aún no hay datos suficientes en este periodo para leer tu tendencia.</>
+          ) : (
+            <>
+              {periodLabel}{' '}
+              {direction === 'stable' ? (
+                <>tu peso se mantuvo <em>estable</em></>
+              ) : (
+                <>
+                  estás {direction === 'down' ? 'bajando' : 'subiendo'} <em>{fmtDec(Math.abs(rate ?? 0))} kg por semana</em>
+                </>
+              )}
+              . Comiendo {fmtInt(s.avgKcal)} kcal de promedio, tu gasto estimado ronda las{' '}
+              <em>{fmtInt(Math.round((s.tdee ?? 0) / 10) * 10)} kcal</em> diarias.
+            </>
+          )}
+        </p>
+        <dl className="bw-verdict-metrics">
+          {metrics.map((m) => (
+            <div key={m.label} className="bw-verdict-metric">
+              <dt>{m.label}</dt>
+              <dd>
+                <span className="bw-verdict-val">{m.value}</span>
+                <span className="bw-verdict-unit">{m.unit}</span>
+              </dd>
+              <dd className="bw-verdict-delta">{m.delta ? `${m.delta} vs periodo anterior` : 'Sin periodo anterior'}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      {/* Firma visual: Timeline sincronizado Calorías ↔ Peso */}
-      <SynchronizedTimeline
-        slice={slice}
-        showRawDots={showRawDots}
-        canPan={maxOffset > 0}
-        onPanDays={shiftWindow}
-        onOpenDay={onOpenDay}
-        totalDays={days.length}
-        windowStartIdx={startIdx}
-        windowCount={count}
-        onJumpWindow={(nextStart) => setEndOffset(Math.max(0, days.length - count - nextStart))}
-      />
-
-      {/* Segunda fila analítica: Macros/Micros + Ritmo semanal */}
-      <div className="bw-grid-2">
-        <section className="bw-card bw-panel">
-          <div className="bw-panel-head">
-            <div className="bw-panel-title">Macros y micronutrientes</div>
-            <span className="bw-quiet" style={{ fontSize: 13 }}>Promedio por día registrado</span>
+      {/* 2 · Evidencia */}
+      <section className="bw-card bw-evidence" aria-label="Tendencia de peso y calorías">
+        <div className="bw-evidence-head">
+          <div className="bw-chart-legend">
+            <span className="bw-legend-item"><span className="bw-legend-line is-weight" /> Tendencia de peso</span>
+            <span className="bw-legend-item"><span className="bw-legend-dot" /> Báscula</span>
+            <span className="bw-legend-item"><span className="bw-legend-bar" /> Calorías</span>
+            <span className="bw-legend-item"><span className="bw-legend-line is-soft" /> Promedio 7d</span>
+            <span className="bw-legend-item"><span className="bw-legend-band" /> Meta ±10%</span>
           </div>
+          {maxOffset > 0 && <span className="bw-evidence-hint">Arrastra para recorrer el historial</span>}
+        </div>
+        <CompositeTimeline
+          slice={slice}
+          canPanBack={offset < maxOffset}
+          canPanForward={offset > 0}
+          onPanDays={shiftWindow}
+          onOpenDay={onOpenDay}
+        />
+      </section>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {[
-              { name: 'Proteína', val: Math.round(stats.avgP), target: GOAL.p, color: 'var(--b-protein)' },
-              { name: 'Carbohidratos', val: Math.round(stats.avgC), target: GOAL.c, color: 'var(--b-carbs)' },
-              { name: 'Grasa', val: Math.round(stats.avgF), target: GOAL.f, color: 'var(--b-fat)' },
-            ].map((m) => (
-              <div key={m.name} className="bw-macro-row">
-                <div className="name">{m.name}</div>
-                <div className="bw-meter" aria-hidden="true">
-                  <span style={{ width: pct(m.val, m.target), background: m.color }} />
-                </div>
-                <div className="value">
-                  <strong>{m.val}</strong>
-                  <span className="bw-quiet"> / {m.target} g</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="bw-split-bar" role="img" aria-label={`Distribución calórica: ${stats.pPct}% proteína, ${stats.cPct}% carbohidratos, ${stats.fPct}% grasa`}>
-              <span style={{ width: `${stats.pPct}%`, background: 'var(--b-protein)' }} />
-              <span style={{ width: `${stats.cPct}%`, background: 'var(--b-carbs)' }} />
-              <span style={{ width: `${stats.fPct}%`, background: 'var(--b-fat)' }} />
-            </div>
-            <div className="bw-split-legend">
-              <span><i className="bw-split-dot" style={{ background: 'var(--b-protein)' }} />Proteína {stats.pPct}%</span>
-              <span><i className="bw-split-dot" style={{ background: 'var(--b-carbs)' }} />Carbs {stats.cPct}%</span>
-              <span><i className="bw-split-dot" style={{ background: 'var(--b-fat)' }} />Grasa {stats.fPct}%</span>
-            </div>
-          </div>
-
-          <div className="bw-micro-list">
-            {[
-              { name: 'Fibra', val: '29 g', note: null },
-              { name: 'Sodio', val: '2.180 mg', note: 'parcial' },
-              { name: 'Azúcares', val: '38 g', note: 'parcial' },
-              { name: 'Vitamina D', val: 'Sin datos', note: null },
-            ].map((micro) => (
-              <div key={micro.name} className="bw-micro-row">
-                <span>{micro.name}</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  {micro.note && <span className="bw-pill">{micro.note}</span>}
-                  <strong className={micro.val === 'Sin datos' ? 'bw-quiet' : ''} style={{ fontWeight: micro.val === 'Sin datos' ? 400 : 600 }}>
-                    {micro.val}
-                  </strong>
+      {/* 3 · Detalle bajo demanda */}
+      <section aria-labelledby="bw-insights-title" className="bw-insights-wrap">
+        <h2 id="bw-insights-title" className="bw-insights-title">Qué explica el resultado</h2>
+        <Accordion.Root multiple className="bw-insights">
+          <Accordion.Item value="weekend" className="bw-insight">
+            <Accordion.Header className="bw-insight-h">
+              <Accordion.Trigger className="bw-insight-trigger">
+                <MiniBars values={s.dowAvg} goal={GOAL.kcal} />
+                <span className="bw-insight-text">
+                  <span className="bw-insight-name">Desvío de fin de semana</span>
+                  <span className="bw-insight-copy">{weekendCopy}</span>
                 </span>
+                <Chevron />
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel className="bw-insight-panel">
+              <div className="bw-dow-chart" role="img" aria-label="Promedio calórico por día de la semana frente a la banda de meta">
+                <div
+                  className="bw-dow-band"
+                  style={{ bottom: dowPx(GOAL.kcal * (1 - GOAL_BAND)), height: dowPx(GOAL.kcal * 2 * GOAL_BAND) }}
+                />
+                {s.dowAvg.map((val, i) => (
+                  <div key={WEEKDAYS[i]} className="bw-dow-col">
+                    <span className="bw-dow-val">{val ? fmtInt(val) : '—'}</span>
+                    <div className={`bw-dow-bar ${i >= 5 ? 'is-weekend' : ''}`} style={{ height: Math.max(4, dowPx(val)) }} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="bw-dow-axis" aria-hidden="true">
+                {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
+              </div>
+            </Accordion.Panel>
+          </Accordion.Item>
 
-        <section className="bw-card bw-panel">
-          <div className="bw-panel-head">
-            <div className="bw-panel-title">Ritmo por día de semana</div>
-            <span className="bw-quiet" style={{ fontSize: 13 }}>Meta {fmtInt(GOAL.kcal)}</span>
-          </div>
-
-          <div className="bw-dow-chart" role="img" aria-label="Promedio calórico por día de la semana">
-            <div className="bw-dow-goal" style={{ bottom: dowGoalBottom }} />
-            {stats.dowAvg.map((val, i) => {
-              const h = Math.max(6, Math.round((val / dowMax) * 116));
-              return (
-                <div key={WEEKDAYS[i]} className="bw-dow-col">
-                  <span className="bw-dow-val">{val ? fmtInt(val) : '—'}</span>
-                  <div className={`bw-dow-bar ${val > GOAL.kcal ? 'is-over' : ''}`} style={{ height: h }} />
+          <Accordion.Item value="macros" className="bw-insight">
+            <Accordion.Header className="bw-insight-h">
+              <Accordion.Trigger className="bw-insight-trigger">
+                <MiniRing ratio={proteinRatio} />
+                <span className="bw-insight-text">
+                  <span className="bw-insight-name">Proteína, macros y micronutrientes</span>
+                  <span className="bw-insight-copy">{proteinCopy}</span>
+                </span>
+                <Chevron />
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel className="bw-insight-panel">
+              <div className="bw-insight-cols">
+                <div className="bw-insight-col">
+                  {[
+                    { name: 'Proteína', val: Math.round(s.avgP), target: GOAL.p, color: 'var(--b-protein)' },
+                    { name: 'Carbohidratos', val: Math.round(s.avgC), target: GOAL.c, color: 'var(--b-carbs)' },
+                    { name: 'Grasa', val: Math.round(s.avgF), target: GOAL.f, color: 'var(--b-fat)' },
+                  ].map((m) => (
+                    <div key={m.name} className="bw-macro-row">
+                      <div className="name">{m.name}</div>
+                      <div className="bw-meter" aria-hidden="true">
+                        <span style={{ width: pct(m.val, m.target), background: m.color }} />
+                      </div>
+                      <div className="value">
+                        <strong>{m.val}</strong>
+                        <span className="bw-quiet"> / {m.target} g</span>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="bw-split-bar" role="img" aria-label={`Distribución calórica: ${split.p}% proteína, ${split.c}% carbohidratos, ${split.f}% grasa`}>
+                    <span style={{ width: `${split.p}%`, background: 'var(--b-protein)' }} />
+                    <span style={{ width: `${split.c}%`, background: 'var(--b-carbs)' }} />
+                    <span style={{ width: `${split.f}%`, background: 'var(--b-fat)' }} />
+                  </div>
+                  <div className="bw-split-legend">
+                    <span><i className="bw-split-dot" style={{ background: 'var(--b-protein)' }} />Proteína {split.p}%</span>
+                    <span><i className="bw-split-dot" style={{ background: 'var(--b-carbs)' }} />Carbs {split.c}%</span>
+                    <span><i className="bw-split-dot" style={{ background: 'var(--b-fat)' }} />Grasa {split.f}%</span>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-          <div className="bw-dow-axis" aria-hidden="true">
-            {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
-          </div>
+                <div className="bw-micro-list">
+                  {micros.map((m) => (
+                    <div key={m.name} className="bw-micro-row">
+                      <span>{m.name}</span>
+                      <span className="bw-micro-val">
+                        {m.val !== null && m.partial && <span className="bw-pill">parcial</span>}
+                        {m.val !== null ? <strong>{m.val}</strong> : <span className="bw-quiet">Sin datos</span>}
+                      </span>
+                    </div>
+                  ))}
+                  <p className="bw-micro-note">
+                    “Parcial”: no todos tus alimentos informan este nutriente, así que el valor real es mayor.
+                  </p>
+                </div>
+              </div>
+            </Accordion.Panel>
+          </Accordion.Item>
 
-          <div className="bw-quiet" style={{ fontSize: 13, borderTop: '1px solid var(--b-line)', paddingTop: 12 }}>
-            Sábado y domingo promedian{' '}
-            <strong style={{ color: 'var(--b-ink)' }}>
-              +{fmtInt(Math.max(0, Math.round((stats.dowAvg[5] + stats.dowAvg[6]) / 2 - (stats.dowAvg[0] + stats.dowAvg[1] + stats.dowAvg[2] + stats.dowAvg[3] + stats.dowAvg[4]) / 5)))} kcal
-            </strong>{' '}
-            respecto a lunes–viernes en este periodo.
-          </div>
-        </section>
-      </div>
+          <Accordion.Item value="consistency" className="bw-insight">
+            <Accordion.Header className="bw-insight-h">
+              <Accordion.Trigger className="bw-insight-trigger">
+                <MiniStrip slice={slice} />
+                <span className="bw-insight-text">
+                  <span className="bw-insight-name">Consistencia de registro</span>
+                  <span className="bw-insight-copy">{consistencyCopy}</span>
+                </span>
+                <Chevron />
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel className="bw-insight-panel">
+              <ul className="bw-log-grid" aria-label="Días del periodo">
+                {slice.map((d) => (
+                  <li key={d.dateId}>
+                    <button
+                      type="button"
+                      className={`bw-log-cell ${d.kcal !== null ? 'is-logged' : ''}`}
+                      title={`${cap(d.labelLong)} · ${d.kcal !== null ? `${fmtInt(d.kcal)} kcal` : 'sin registro'}${d.weightKg !== null ? ` · ${fmtKg(d.weightKg)} kg` : ''}`}
+                      aria-label={`${cap(d.labelLong)}: ${d.kcal !== null ? 'registrado' : 'sin registro'}${d.weightKg !== null ? ', con pesaje' : ''}. Abrir en Diario`}
+                      onClick={() => onOpenDay(d.dateId)}
+                    >
+                      {d.weightKg !== null && <i />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="bw-month-legend bw-log-legend">
+                <span><span className="bw-log-key is-logged" /> Comida registrada</span>
+                <span><span className="bw-log-key" /> Sin registro</span>
+                <span><span className="bw-swatch-dot" /> Pesaje</span>
+                <span>{s.inBandPct}% de los días registrados cayó dentro de la meta ±10%</span>
+              </div>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>
+      </section>
     </>
   );
 }
