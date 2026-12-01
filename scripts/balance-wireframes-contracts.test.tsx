@@ -9,6 +9,7 @@ import { fiberTotal, foodWithQuantity, groupFoodsByHour, hourGroup, makeFixtureF
 import { SummaryView } from '../src/mockups/BalanceMeasurementViews';
 
 import { transitionPlusGesture, puckOffset, radialSelection } from '../src/mockups/BalanceDiaryGestures';
+import { changeSelectedFoods, createDiaryState, movedBeyondHold, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
 import type { PlusGestureState } from '../src/mockups/BalanceDiaryGestures';
 import { mockupRegistry } from '../src/mockups/registry';
 
@@ -258,7 +259,47 @@ assert.doesNotMatch(gestureHTML, /Puntos \+ fila|Variante A|Variante B|data-vari
 assert.doesNotMatch(gestureHTML, /bdg-triad-hint|Desliza para elegir|Soltar aquí cancela|Toca una hora|Suelta para abrir/);
 assert.equal((gestureHTML.match(/class="bcr-tab-add bdg-add"/g) ?? []).length, 2);
 assert.doesNotMatch(gestureHTML, /bdg-radial-pill|NaN|Infinity/);
+assert.match(gestureHTML, /aria-label="Grupo de las 07:30"/);
+assert.doesNotMatch(gestureHTML, /bdg-selection-bar|bdg-clipboard/);
+
+const entries = [
+  { name: 'Avena', portion: '1 taza', kcal: 310, p: 14, c: 48, f: 7 },
+  { name: 'Café', portion: '1 taza', kcal: 60, p: 3, c: 5, f: 3 },
+];
+const initialDiary = createDiaryState({
+  12: [{ hour: '07:30', foods: entries }, { hour: '13:00', foods: [entries[0]] }],
+  13: [{ hour: '13:00', foods: [entries[1]] }],
+});
+const dayGroups = initialDiary.logs[12];
+const groupIds = dayGroups[0].foods.map(({ id }) => id);
+const single = toggleFoods(new Set<number>(), groupIds.slice(0, 1));
+const all = toggleFoods(single, groupIds);
+assert.equal(all.size, 2);
+assert.equal(toggleFoods(all, groupIds).size, 0);
+assert.equal(single.size, 1);
+
+const pickedIds = new Set([groupIds[0], dayGroups[1].foods[0].id]);
+const clip = selectedFoods(dayGroups, pickedIds);
+const copied = pasteFoods(initialDiary, 13, clip);
+assert.deepEqual(copied.logs[13].map((m) => m.hour), ['07:30', '13:00']);
+assert.deepEqual(copied.logs[13].map((m) => m.foods.length), [1, 2]);
+assert.equal(copied.logs[12], dayGroups);
+assert.equal(initialDiary.logs[13][0].foods.length, 1);
+const generated = copied.logs[13].flatMap(({ foods }) => foods).filter(({ id }) => id >= initialDiary.nextId);
+assert.equal(generated.length, 2);
+assert.notEqual(generated[0].id, generated[1].id);
+const pastedToEmpty = pasteFoods(copied, 14, clip, '18:00');
+assert.deepEqual(pastedToEmpty.logs[14].map((m) => [m.hour, m.foods.length]), [['18:00', 2]]);
+assert.equal(pastedToEmpty.nextId, initialDiary.nextId + 4);
+
+const moved = changeSelectedFoods(initialDiary, 12, pickedIds, '20:00');
+assert.deepEqual(moved.logs[12].map((m) => m.hour), ['07:30', '20:00']);
+assert.deepEqual(moved.logs[12][1].foods.map(({ id }) => id), [...pickedIds]);
+assert.deepEqual(changeSelectedFoods(initialDiary, 12, pickedIds).logs[12].map((m) => m.hour), ['07:30']);
+assert.equal(movedBeyondHold({ x: 0, y: 0 }, 6, 8), false);
+assert.equal(movedBeyondHold({ x: 0, y: 0 }, 0, 10.01), true);
+
 const gestureMetadata = mockupRegistry.find(item => item.id === 'balance-diary-gestures')!;
-assert.equal(gestureMetadata.version, 'v1.5.0');
-assert.equal(gestureMetadata.updatedAt, '2026-11-13');
+assert.equal(gestureMetadata.version, 'v1.6.0');
+assert.equal(gestureMetadata.updatedAt, '2026-12-01');
 console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, and UDS-026 SSR and metadata pass.');
