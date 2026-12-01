@@ -980,10 +980,207 @@
   background: var(--b-ground);
 }
 
+/* Lentes de Análisis (underline sobrio, no compite con el selector 7d/30d) */
+.bw-lens-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--b-line);
+  margin-top: -6px;
+}
+.bw-lens-tab {
+  position: relative;
+  min-height: 40px;
+  padding: 0 2px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--b-ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bw-lens-tab:hover { color: var(--b-ink); }
+.bw-lens-tab[data-active] {
+  color: var(--b-ink);
+  font-weight: 600;
+}
+.bw-lens-tab[data-active]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--b-ink);
+  border-radius: 2px 2px 0 0;
+}
+
+/* Meta de peso inline */
+.bw-goal-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bw-goal-input {
+  width: 68px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--b-ink);
+  background: var(--b-surface);
+  color: var(--b-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+.bw-goal-edit-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--b-link);
+  font-size: 12px;
+  font-weight: 500;
+}
+.bw-goal-edit-btn:hover { color: var(--b-link-hover); text-decoration: underline; }
+
+/* Selector compacto de nutriente en el gráfico inferior */
+.bw-nut-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--b-ground);
+  border: 1px solid var(--b-line);
+}
+.bw-nut-tab {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--b-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.bw-nut-tab:hover { color: var(--b-ink); }
+.bw-nut-tab[data-active] {
+  background: var(--b-surface);
+  color: var(--b-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.bw-legend-line.is-proj {
+  background: transparent;
+  border-top: 2px dashed var(--b-protein);
+}
+
+/* Lente Corporal · maestro-detalle */
+.bw-body-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.bw-body-list-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bw-body-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--b-ground);
+  border: 1px solid var(--b-line);
+  color: var(--b-ink-2);
+}
+.bw-body-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--b-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.bw-body-search input::placeholder { color: var(--b-ink-2); }
+.bw-body-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bw-body-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--b-ink);
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+.bw-body-item:hover { background: var(--b-hover); }
+.bw-body-item.is-selected { background: var(--b-track); }
+.bw-body-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+.bw-body-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bw-compare-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bw-chip-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--b-line-strong);
+  background: transparent;
+  color: var(--b-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.bw-chip-btn:hover { background: var(--b-hover); }
+.bw-chip-btn.is-on {
+  background: var(--b-ink);
+  border-color: var(--b-ink);
+  color: var(--b-on-ink);
+  font-weight: 600;
+}
+.bw-body-quicklog {
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* Responsive */
 @media (max-width: 1120px) {
   .bw-grid-2 { grid-template-columns: 1fr; }
   .bw-insight-cols { grid-template-columns: 1fr; gap: 20px; }
+  .bw-body-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 860px) {
