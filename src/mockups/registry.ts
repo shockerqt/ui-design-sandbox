@@ -15,12 +15,23 @@ import { BalanceMaterialExpressive } from './BalanceMaterialExpressive';
 import { BalanceAndroidMaterial } from './BalanceAndroidMaterial';
 import { BalanceLogWireframes } from './BalanceLogWireframes';
 import { BalanceCleanRedesign } from './BalanceCleanRedesign';
+import { BalanceWebAnalytics } from './BalanceWebAnalytics';
 import { BalanceDiaryGestures } from './BalanceDiaryGestures';
 import { ZachControlPanel } from './ZachControlPanel';
 import { ZachLiveMap } from './ZachLiveMap';
 import { ZachCompactPanel } from './ZachCompactPanel';
 
 export const mockupRegistry: MockupItem[] = [
+  {
+    id: 'balance-web',
+    title: 'Balance Web · Análisis y Diario (Rediseño limpio)',
+    category: 'Dashboards',
+    description: 'Prototipo web con foco en análisis longitudinal: gráfico sincronizado de calorías y tendencia de peso (EWMA) sobre 7d–6m, ritmo semanal, macros/micronutrientes, y vistas conectadas de Diario, Alimentos, Mediciones e Importar.',
+    tags: ['Balance', 'web', 'analytics', 'weight trend', 'EWMA', 'diary', 'Base UI', 'dark mode'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-01',
+    component: BalanceWebAnalytics
+  },
   {
     id: 'zach-compact',
     title: 'Zach · Consola compacta + Diagnóstico e IA (Olas 1–3)',
