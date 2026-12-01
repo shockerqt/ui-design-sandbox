@@ -59,3 +59,21 @@ export function changeSelectedFoods(state: DiaryState, day: number, selection: R
     .filter((meal) => meal.foods.length > 0);
   return { ...state, logs: { ...state.logs, [day]: hour === undefined ? remaining : withFoods(remaining, picked, hour) } };
 }
+
+export function moveFoods(state: DiaryState, fromDay: number, toDay: number, selection: ReadonlySet<number>, hour?: string): DiaryState {
+  if (fromDay === toDay) return hour === undefined ? state : changeSelectedFoods(state, fromDay, selection, hour);
+  const sourceMeals = state.logs[fromDay] ?? [];
+  const picked = selectedFoods(sourceMeals, selection);
+  if (picked.length === 0) return state;
+  const remaining = sourceMeals
+    .map((meal) => ({ ...meal, foods: meal.foods.filter(({ id }) => !selection.has(id)) }))
+    .filter((meal) => meal.foods.length > 0);
+  return {
+    ...state,
+    logs: {
+      ...state.logs,
+      [fromDay]: remaining,
+      [toDay]: withFoods(state.logs[toDay] ?? [], picked, hour),
+    },
+  };
+}

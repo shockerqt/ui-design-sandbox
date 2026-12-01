@@ -37,7 +37,7 @@ export const mockupRegistry: MockupItem[] = [
     category: 'Dashboards',
     description: 'Selecciona alimentos o grupos horarios, copia a una fecha o pega en una hora. El diario conserva el encabezado compacto, el radial de + y ambas vistas de macros.',
     tags: ['Balance', 'mobile', 'scroll', 'sticky header', 'gesture', 'dock', 'radial', 'macros', 'selección', 'portapapeles'],
-    version: 'v1.6.0',
+    version: 'v1.7.0',
     updatedAt: '2026-12-01',
     component: BalanceDiaryGestures
   },
