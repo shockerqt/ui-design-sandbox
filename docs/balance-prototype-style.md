@@ -36,7 +36,7 @@ prototipo (`#E7EAEE` / `#0D0F12`).
 - Margen lateral de 22, tarjetas `card` sin borde con radio 18, campos con radio 16, controles en píldora.
 - El registro de comidas sigue el `#log` del prototipo: filas separadas por `line`, sin cajas.
 - El color queda para los macros. La tendencia de peso va en tinta, no en azul de proteína, y las acciones del +
-  son neutras por defecto. «Propios» muestra la paleta del prototipo para compararla.
+  son neutras (tinta sobre `app`), sin selector de paleta.
 - Agregar oculta la barra y usa un pie con el botón primario, como una hoja.
 
 ## Barra y botón +

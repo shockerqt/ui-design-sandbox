@@ -20,7 +20,6 @@ import './BalancePrototypeStyle.css';
 
 type Screen = 'diary' | 'summary' | 'add';
 type Bar = 'D' | 'E';
-type Actions = 'neutral' | 'own';
 type Theme = 'light' | 'dark';
 
 const Icon = ({ d, size = 20, width = 2 }: { d: string; size?: number; width?: number }) => (
@@ -287,9 +286,9 @@ function Phone({ start, bar, label }: { start: Screen; bar: Bar; label: string }
   );
 }
 
-function Band({ theme, bar, actions }: { theme: Theme; bar: Bar; actions: Actions }) {
+function Band({ theme, bar }: { theme: Theme; bar: Bar }) {
   return (
-    <section className="bpx bps-band" data-style="proto" data-theme={theme} data-actions={actions} aria-label={theme === 'light' ? 'Tema claro' : 'Tema oscuro'}>
+    <section className="bpx bps-band" data-style="proto" data-theme={theme} data-actions="neutral" aria-label={theme === 'light' ? 'Tema claro' : 'Tema oscuro'}>
       <h2 className="bps-band-h">{theme === 'light' ? 'Claro' : 'Oscuro'}</h2>
       <div className="bps-row">
         <Phone start="diary" bar={bar} label="Diario" />
@@ -302,7 +301,6 @@ function Band({ theme, bar, actions }: { theme: Theme; bar: Bar; actions: Action
 
 export function BalancePrototypeStyle() {
   const [bar, setBar] = useState<Bar>('E');
-  const [actions, setActions] = useState<Actions>('neutral');
   return (
     <div className="bps">
       <div className="bps-toolbar">
@@ -311,10 +309,9 @@ export function BalancePrototypeStyle() {
           <span>Diario, Resumen y Agregar con los tokens de DESIGN.md (Figtree, fondo liso, + de color opuesto). Claro y oscuro a la vez.</span>
         </div>
         <Seg label="Barra" value={bar} onChange={setBar} items={[['E', 'E · + flotante'], ['D', 'D · + integrado']]} />
-        <Seg label="Colores de acción" value={actions} onChange={setActions} items={[['neutral', 'Neutros'], ['own', 'Propios']]} />
       </div>
-      <Band theme="light" bar={bar} actions={actions} />
-      <Band theme="dark" bar={bar} actions={actions} />
+      <Band theme="light" bar={bar} />
+      <Band theme="dark" bar={bar} />
     </div>
   );
 }
