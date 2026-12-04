@@ -14,6 +14,20 @@
 .bpx-tab-label { font-size: 12px; font-weight: 500; line-height: 1.2; }
 .bpx-tab:focus-visible { outline: 2px solid var(--x-focus); outline-offset: 2px; border-radius: 8px; }
 
+/* UDS-036 · E: fila de 52 px centrada, etiquetas, píldora activa y zona segura de 28 px con indicador. */
+.bpx-tabbar[data-shape='float'] {
+  height: auto; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center; padding: 6px 6px 28px;
+}
+.bpx-tabbar[data-shape='float'] .bpx-tab { min-height: 52px; align-content: center; gap: 2px; }
+.bpx-tabbar[data-shape='float'] .bpx-tab-ic { display: grid; place-items: center; width: 52px; height: 28px; border-radius: 14px; transition: background-color 0.15s; }
+.bpx-tabbar[data-shape='float'] .bpx-tab[aria-current='page'] .bpx-tab-ic { background: var(--x-card); }
+.bpx-tabbar[data-shape='float'] .bpx-tab-label { font-size: 11.5px; }
+.bpx-tabbar[data-shape='float'] .bpx-tab[aria-current='page'] .bpx-tab-label { font-weight: 650; }
+.bpx-home {
+  position: absolute; left: 50%; bottom: 9px; width: 134px; height: 5px; margin-left: -67px;
+  border-radius: 3px; background: var(--x-ink); opacity: 0.85; pointer-events: none;
+}
+
 .bpx-fab {
   position: absolute; left: 50%; bottom: 44px; width: 64px; height: 64px; margin-left: -32px; padding: 0;
   border-radius: 50%; border: 0; background: var(--x-fab); color: var(--x-fab-ink);
@@ -33,6 +47,24 @@
 .bpx-fab.is-magic:not(.is-x) .bpx-magic-ic { opacity: 1; }
 .bpx-fab.is-x .bpx-plus { transform: rotate(45deg); }
 .bpx-fab.is-cancel { background: var(--x-cancel); color: #fff; }
+
+/*
+ * UDS-036 · E: + de 60 px que sobresale 12 px de la barra float (alto 6 + 52 + 28 + 1 de línea = 87).
+ * bottom = 87 − 60 + 12 = 39. El halo de 6 px del color de la barra recorta la línea superior.
+ */
+.bpx-fab.is-float {
+  width: 60px; height: 60px; margin-left: -30px; bottom: 39px;
+  box-shadow: 0 0 0 6px var(--x-bar), 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+/* UDS-036 · D: + integrado en la fila de .bcr-tabbar, como A (60 × 52, radio 18), sin sombra. */
+.bpx-fab.is-inline {
+  position: relative; left: auto; bottom: auto; margin: 0 6px; flex: 0 0 auto;
+  width: 60px; height: 52px; border-radius: 18px; box-shadow: none;
+}
+/* UDS-036 · D sobre la barra float (mockup de estética): mismo + integrado, alineado con la fila de 52 px. */
+.bpx-fab.is-docked {
+  width: 60px; height: 52px; margin-left: -30px; bottom: 28px; border-radius: 18px; box-shadow: none;
+}
 
 /* Capa radial (boton-gestual.html, overlay gestual). Posicionada en el contenedor del teléfono. */
 .bpx-radial { position: absolute; inset: 0; pointer-events: none; z-index: 4; font-family: var(--x-font); }
@@ -75,3 +107,12 @@
 .bpx-readout-r { display: block; font-size: 15px; opacity: 0.8; margin-top: 8px; }
 .bpx-readout-a { display: block; font-size: 13px; opacity: 0.6; margin-top: 18px; }
 @keyframes bpx-tick { 50% { transform: scale(1.05); } }
+
+/*
+ * index.css define :focus-visible { border-radius: 2px } para el shell; sin esto el + y las opciones
+ * se vuelven cuadrados al recibir foco (pasaba también en UDS-034).
+ */
+.bpx-fab:focus-visible, .bpx-opt:focus-visible { border-radius: 50%; }
+.bpx-fab.is-inline:focus-visible, .bpx-fab.is-docked:focus-visible { border-radius: 18px; }
+/* E: con el menú o el dial abiertos el halo ya no recorta nada y se vería como un anillo sobre el scrim. */
+.bpx-fab.is-float.is-x { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22); }

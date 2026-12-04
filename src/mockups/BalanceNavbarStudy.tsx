@@ -16,16 +16,20 @@ import './BalanceNavbarStudy.css';
 /*
  * UDS-034 · Estudio de navbar. Tres teléfonos con el mismo contenido Balance (UDS-018, clases bcr-*):
  * A = .bcr-tabbar vigente, B = navbar exacta del prototipo, C = forma del prototipo con tokens de Balance.
+ * UDS-036: D = barra de A con el gesto del prototipo, E = + flotante corregido (sobresale 12 px, etiquetas, recorte).
  */
 
 type Screen = 'diary' | 'summary' | 'add';
-type Variant = 'A' | 'B' | 'C';
+type Variant = 'A' | 'B' | 'C' | 'D' | 'E';
+type PlusVariant = Exclude<Variant, 'A'>;
 type Palette = 'default' | 'own' | 'macros' | 'neutral';
 
 const VARIANTS: { id: Variant; title: string; note: string }[] = [
   { id: 'A', title: 'A · Actual', note: 'Barra .bcr-tabbar de UDS-018, con etiquetas y + integrado.' },
   { id: 'B', title: 'B · Prototipo', note: 'Navbar exacta del prototipo: Figtree, + negro de 64 px que sobresale.' },
   { id: 'C', title: 'C · Adaptada', note: 'Forma y medidas del prototipo con tokens --b-* de Balance.' },
+  { id: 'D', title: 'D · Híbrida', note: 'Barra de A, con etiquetas y + integrado, más el menú y gesto del prototipo.' },
+  { id: 'E', title: 'E · Flotante corregida', note: '+ circular que sobresale 12 px, etiquetas, recorte de la línea y pestaña activa.' },
 ];
 
 const Icon = ({ d, size = 20, width = 2 }: { d: string; size?: number; width?: number }) => (
@@ -68,6 +72,25 @@ function CurrentTabBar({ current, onNavigate }: { current: Screen; onNavigate: (
       </button>
       {tab('summary', 'Resumen', I.bars)}
       {tab(null, 'Perfil', I.user)}
+    </nav>
+  );
+}
+
+/* Variante D: la misma .bcr-tabbar de A; el + es el PlusButton del gesto, en la fila (clase is-inline). */
+function HybridTabBar({ current, onTab, plus }: { current: NavTab; onTab: (t: NavTab) => void; plus: ReactNode }) {
+  const tab = (id: NavTab, label: string, icon: string) => (
+    <button type="button" className="bcr-tab" aria-current={current === id ? 'page' : undefined} onClick={() => onTab(id)}>
+      <Icon d={icon} size={22} />
+      {label}
+    </button>
+  );
+  return (
+    <nav aria-label="Secciones" className="bcr-tabbar">
+      {tab('diary', 'Diario', I.diary)}
+      {tab('measures', 'Mediciones', I.trend)}
+      {plus}
+      {tab('summary', 'Resumen', I.bars)}
+      {tab('profile', 'Perfil', I.user)}
     </nav>
   );
 }
@@ -256,7 +279,7 @@ function AddScreen({ onBack }: { onBack: () => void }) {
 const ACTION_TOAST: Record<PlusAction, string> = { now: 'Comida ahora', weight: 'Registrar peso', time: 'Comida a otra hora' };
 
 function PlusChrome({ variant, screen, setScreen, dark, labels, palette, phoneRef }: {
-  variant: 'B' | 'C'; screen: Screen; setScreen: (s: Screen) => void; dark: boolean; labels: boolean; palette: Palette; phoneRef: RefObject<HTMLDivElement | null>;
+  variant: PlusVariant; screen: Screen; setScreen: (s: Screen) => void; dark: boolean; labels: boolean; palette: Palette; phoneRef: RefObject<HTMLDivElement | null>;
 }) {
   const fabRef = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -273,11 +296,20 @@ function PlusChrome({ variant, screen, setScreen, dark, labels, palette, phoneRe
   const g = usePlusGesture({ containerRef: phoneRef, fabRef, nowMin: () => 13 * 60, tapOnly: true, onTap: () => g.openMenu(), onAction: act, onDialRelease: () => undefined });
   const actions = palette === 'default' ? (variant === 'B' ? 'own' : 'neutral') : palette;
   const current: NavTab = screen === 'summary' ? 'summary' : 'diary';
+  const onTab = (t: NavTab) => { if (t === 'diary' || t === 'summary') setScreen(t); };
+  const plus = (
+    <PlusButton
+      buttonRef={fabRef} visual={g.visual} pressed={g.pressed} aria-label="Agregar registro" aria-expanded={g.mode === 'menu'}
+      className={variant === 'D' ? 'is-inline' : variant === 'E' ? 'is-float' : undefined} {...g.handlers}
+    />
+  );
   return (
     <div className="bpx bpx-layer" data-style={variant === 'B' ? 'proto' : 'balance'} data-theme={dark ? 'dark' : 'light'} data-actions={actions}>
-      <PlusNavBar current={current} labels={labels} onTab={(t) => { if (t === 'diary' || t === 'summary') setScreen(t); }} />
+      {variant === 'D'
+        ? <HybridTabBar current={current} onTab={onTab} plus={plus} />
+        : <PlusNavBar current={current} labels={variant === 'E' || labels} shape={variant === 'E' ? 'float' : 'proto'} onTab={onTab} />}
       <RadialLayer mode={g.mode} hot={g.hot} dial={g.dial} center={g.center} onDismiss={g.close} onPick={(id) => { g.close(); act(id); }} />
-      <PlusButton buttonRef={fabRef} visual={g.visual} pressed={g.pressed} aria-label="Agregar registro" aria-expanded={g.mode === 'menu'} {...g.handlers} />
+      {variant !== 'D' && plus}
       <div role="status" className={`bns-toast${toast ? ' is-shown' : ''}`}>{toast}</div>
     </div>
   );
@@ -348,14 +380,14 @@ export function BalanceNavbarStudy() {
       <div className="bcr-toolbar">
         <div className="bcr-toolbar-title">
           <strong>Balance · estudio de navbar</strong>
-          <span>¿La navbar del prototipo encaja con el resto de Balance? Mismo contenido UDS-018, tres barras.</span>
+          <span>¿La navbar del prototipo encaja con el resto de Balance? Mismo contenido UDS-018, cinco barras.</span>
         </div>
         <Seg label="Pantalla" value={screen} onChange={setScreen} items={[['diary', 'Diario'], ['summary', 'Resumen'], ['add', 'Agregar']]} />
         <Seg label="Colores de acción" value={palette} onChange={setPalette} items={[['default', 'Por variante'], ['own', 'Propios'], ['macros', 'Macros'], ['neutral', 'Neutros']]} />
-        <Toggle label="Etiquetas en B y C" checked={labels} onChange={setLabels} />
+        <Toggle label="Etiquetas en B y C (D y E siempre)" checked={labels} onChange={setLabels} />
         <Toggle label="Tema oscuro" checked={dark} onChange={setDark} />
       </div>
-      <div className="bcr-canvas">{(['A', 'B', 'C'] as Variant[]).map(phone)}</div>
+      <div className="bcr-canvas">{(['A', 'B', 'C', 'D', 'E'] as Variant[]).map(phone)}</div>
       <section className="bns-notes" aria-label="Choques y decisión">
         <h2 className="bcr-h1" style={{ fontSize: 24 }}>Choques con Balance</h2>
         <table className="bns-table">
@@ -367,7 +399,19 @@ export function BalanceNavbarStudy() {
           siempre significan macros. Por eso C usa por defecto acciones neutras, distinguidas por ícono y etiqueta. En el menú del +
           de B y C, «Comida ahora» abre Agregar; peso y otra hora solo avisan (el gesto completo está en /m/balance-quick-add-radial).
         </p>
-        <p><strong>Decisión pendiente (Fabián):</strong> B o C, con o sin etiquetas, y qué paleta de acciones. Recomendación del agente en docs/balance-navbar-study.md.</p>
+        <h2 className="bcr-h1" style={{ fontSize: 24, marginTop: 12 }}>Por qué B y C no convencieron (UDS-036)</h2>
+        <ul className="quiet" style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, maxWidth: '80ch' }}>
+          <li>La estética del prototipo está en toda la pantalla (Figtree, fondo liso, título grande, aire), no en la barra. Ver /m/balance-prototype-style.</li>
+          <li>Barra de 84 px con íconos arriba: unos 44 px vacíos debajo, se ve pesada.</li>
+          <li>El + queda 20 px sobre la fila de íconos y la línea superior lo cruza por detrás.</li>
+          <li>El círculo que sobresale no comparte el lenguaje de rectángulos redondeados de Balance.</li>
+          <li>La pestaña activa solo se distingue por el color.</li>
+        </ul>
+        <p className="quiet" style={{ maxWidth: '80ch' }}>
+          D conserva la barra de A y le suma el menú y el gesto: el gesto no necesita que el + sobresalga. E mantiene el + circular,
+          pero lo baja a 12 px, centra la fila con etiquetas, recorta la línea con un halo del color de la barra y marca la pestaña activa con una píldora.
+        </p>
+        <p><strong>Decisión pendiente (Fabián):</strong> entre D y E (B y C quedan como referencia). Recomendación del agente en docs/balance-navbar-study.md.</p>
       </section>
     </div>
   );
