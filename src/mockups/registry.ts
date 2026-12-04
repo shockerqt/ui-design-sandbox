@@ -23,6 +23,7 @@ import { ZachCompactPanel } from './ZachCompactPanel';
 import { BalanceNavbarStudy } from './BalanceNavbarStudy';
 import { BalanceQuickAddRadial } from './BalanceQuickAddRadial';
 import { BalancePrototypeStyle } from './BalancePrototypeStyle';
+import { BalanceQuickAddV2 } from './BalanceQuickAddV2';
 
 export const mockupRegistry: MockupItem[] = [
   {
@@ -34,6 +35,16 @@ export const mockupRegistry: MockupItem[] = [
     version: 'v1.1.0',
     updatedAt: '2026-12-04',
     component: BalanceNavbarStudy
+  },
+  {
+    id: 'balance-quick-add-v2',
+    title: 'Balance · Botón + v2 (dial del día con aceleración)',
+    category: 'Dashboards',
+    description: 'Toque = comida ahora; mantener y soltar abre el menú. Dial acotado a hoy con anillo fino de 15 min y anillo exterior para ir rápido, en dos versiones lado a lado: Anillos (1 h por marca) y Absoluto (día fijo). Imanes y avance de borde que acelera.',
+    tags: ['Balance', 'mobile', 'gesture', 'dial', 'acceleration', 'haptics', 'accessibility'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-04',
+    component: BalanceQuickAddV2
   },
   {
     id: 'balance-prototype-style',
