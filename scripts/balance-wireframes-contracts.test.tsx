@@ -12,7 +12,7 @@ import { transitionPlusGesture, puckOffset, radialSelection } from '../src/mocku
 import { changeSelectedFoods, createDiaryState, movedBeyondHold, moveFoods, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
 import type { PlusGestureState } from '../src/mockups/BalanceDiaryGestures';
 import { mockupRegistry } from '../src/mockups/registry';
-import { AUTO_SCROLL_MS, DAY_END, DAY_START, DEAD_ZONE, SPEED_ZONES, angleForTime, clampAngle, clampToday, dialRaw, dialValue, edgeStep, snapMinutes, speedZone, DIAL_DISTANCE, HAPTICS, OPTS, R, anchorFor, dialAngle, dialMinutes, edgeDirection, isHold, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial } from '../src/mockups/balance-plus/gesture';
+import { AUTO_SCROLL_MS, DEAD_ZONE, DIAL_DISTANCE, HAPTICS, OPTS, R, anchorFor, dialAngle, dialMinutes, edgeDirection, isHold, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial } from '../src/mockups/balance-plus/gesture';
 
 const start = () => transitionPlusGesture(null, { type: 'start', id: 7, x: 0, y: 0, time: 100 });
 const move = (s: PlusGestureState, x: number, y = 0, time = 200) => transitionPlusGesture(s, { type: 'move', x, y, time });
@@ -324,35 +324,6 @@ assert.equal(releaseOutcome('weight', 80), 'weight');
 assert.equal(releaseOutcome('time', 30), 'time');
 assert.equal(releaseOutcome(null, 42), 'menu');
 assert.equal(releaseOutcome(null, 42.001), null);
-// UDS-035: velocidad del dial por zonas con histéresis, escala anclada y rango acotado a hoy.
-assert.deepEqual(SPEED_ZONES.map((z) => [z.rate, z.step]), [[1, 15], [2, 30], [4, 60]]);
-assert.equal(speedZone(0, 161.9), 0);
-assert.equal(speedZone(0, 162), 1);
-assert.equal(speedZone(0, 300), 2);
-assert.equal(speedZone(1, 241.9), 1);
-assert.equal(speedZone(1, 242), 2);
-assert.equal(speedZone(1, 138), 1);
-assert.equal(speedZone(1, 137.9), 0);
-assert.equal(speedZone(2, 218), 2);
-assert.equal(speedZone(2, 217.9), 1);
-assert.equal(speedZone(2, 50), 0);
-assert.deepEqual([DAY_START, DAY_END], [0, 1425]);
-assert.deepEqual([clampToday(-30), clampToday(700), clampToday(1500)], [0, 700, 1425]);
-assert.deepEqual(dialRaw(45, 600, 1, 15), { raw: 630, limit: 0 });
-assert.deepEqual(dialRaw(45, 600, 4, 15), { raw: 720, limit: 0 });
-assert.deepEqual(dialRaw(45, 1400, 2, 30), { raw: 1430, limit: 1 });
-assert.deepEqual(dialRaw(45, 30, 1, 90), { raw: -15, limit: -1 });
-assert.equal(angleForTime(45, 600, 2, 660), 15);
-assert.equal(angleForTime(45, 600, 1, 600), 45);
-assert.deepEqual([clampAngle(-5), clampAngle(90), clampAngle(190)], [0, 90, 180]);
-assert.equal(dialValue(607, 15), 600);
-assert.equal(dialValue(616, 30), 630);
-assert.equal(dialValue(1439, 60), 1425);
-assert.equal(dialValue(-40, 30), 0);
-assert.deepEqual([0, 599, 600, 1499, 1500].map(edgeStep), [15, 15, 30, 30, 60]);
-assert.equal(snapMinutes(629, 60), 600);
-// Zona 0 conserva el dial de UDS-034: misma hora que dialMinutes en todo el semicírculo (dentro de hoy).
-for (const ang of [0, 12, 30, 45, 77, 120, 180]) assert.equal(dialValue(dialRaw(30, 600, 1, ang).raw, 15), dialMinutes(30, 600, ang));
 assert.equal(shouldCancel(45.999), true);
 assert.equal(shouldCancel(46), false);
 assert.equal(DIAL_DISTANCE, R - 14);
@@ -385,12 +356,9 @@ assert.match(navbarStudyHTML, /class="bcr-tabbar"/);
 assert.match(navbarStudyHTML, /data-style="proto"/);
 assert.match(navbarStudyHTML, /data-style="balance"/);
 const quickAddHTML = route('/m/balance-quick-add-radial');
-assert.match(quickAddHTML, /Registros/);
-assert.match(quickAddHTML, /aria-label="Registrar comida ahora. Mantén para peso u otra hora"/);
-assert.doesNotMatch(quickAddHTML, /Mágico|data-action="now"/);
+assert.match(quickAddHTML, /<iframe[^>]*src="\/balance-boton-gestual\.html"/);
 assert.doesNotMatch(navbarStudyHTML, /data-action="now"/);
 assert.match(navbarStudyHTML, /aria-label="Registrar comida ahora. Mantén para peso u otra hora"/);
-assert.match(quickAddHTML, /Toca para comida · mantén para más/);
 for (const id of ['balance-navbar-study', 'balance-quick-add-radial']) {
   const item = mockupRegistry.find((m) => m.id === id)!;
   assert.ok(item, id);
@@ -398,4 +366,4 @@ for (const id of ['balance-navbar-study', 'balance-quick-add-radial']) {
   assert.equal(item.updatedAt, '2026-12-04');
 }
 
-console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, UDS-034 plus-gesture boundaries and SSR, and UDS-035 tap-to-meal radial pass.');
+console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, UDS-034 plus-gesture boundaries and SSR, and UDS-035 tap-to-meal radial and original-HTML quick add pass.');

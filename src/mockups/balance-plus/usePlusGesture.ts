@@ -1,22 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
 import {
-  AUTO_SCROLL_MS, DAY_END, DAY_START, HAPTICS, HOLD_MS, SPEED_ZONES, anchorFor, angleForTime, angleOf, clampAngle, clampToday,
-  dialAngle, dialRaw, dialValue, edgeDirection, edgeStep, mod, movedBeyond, pickOption, releaseOutcome, shouldCancel,
-  shouldOpenDial, speedZone,
+  AUTO_SCROLL_MS, HAPTICS, HOLD_MS, STEP_MIN, anchorFor, angleOf, dialAngle, dialMinutes, edgeDirection,
+  mod, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial,
 } from './gesture';
 import type { PlusAction } from './gesture';
 import type { PlusVisual } from './navbar';
 
 export type GestureMode = 'idle' | 'pressing' | 'menu' | 'radial' | 'dial';
-/**
- * Escala del dial: la hora t está en originAng + (originMin − t) / rate. ang es el dedo; knob, la perilla
- * (igual al dedo salvo en el límite del día, donde se detiene); exact, la hora acotada bajo la perilla.
- */
-export type DialState = {
-  ang: number; knob: number; originAng: number; originMin: number; zone: number; rate: number; step: number;
-  exact: number; value: number; limit: number; cancel: boolean; now: number; scrollDir: number; edgeSince: number;
-};
+export type DialState = { entry: number; ang: number; anchor: number; value: number; cancel: boolean; now: number; scrollDir: number };
 export type Point = { x: number; y: number };
 
 type Options = {
@@ -105,16 +97,13 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
     live.current.onGestureStart?.();
   };
 
-  /** Recalcula hora y perilla desde la escala; vibra en cada paso, más fuerte en horas en punto y al tocar el límite. */
-  const refresh = (st: DialState) => {
-    const { raw, limit } = dialRaw(st.originAng, st.originMin, st.rate, st.ang);
-    st.exact = clampToday(raw);
-    st.knob = clampAngle(limit ? angleForTime(st.originAng, st.originMin, st.rate, st.exact) : st.ang);
-    const value = dialValue(st.exact, st.step);
-    if (limit && limit !== st.limit) buzz(HAPTICS.hour);
-    else if (value !== st.value) buzz(mod(value, 60) === 0 ? HAPTICS.hour : HAPTICS.step);
-    st.limit = limit;
-    st.value = value;
+  /** Recalcula la hora y vibra en cada marca de 15 min (más fuerte en horas en punto). */
+  const refreshValue = (st: DialState) => {
+    const value = dialMinutes(st.entry, st.anchor, st.ang);
+    if (value !== st.value) {
+      buzz(mod(value, 60) === 0 ? HAPTICS.hour : HAPTICS.step);
+      st.value = value;
+    }
   };
 
   const setScroll = (dir: number) => {
@@ -123,16 +112,11 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
     stopScroll();
     st.scrollDir = dir;
     if (dir) {
-      st.edgeSince = Date.now();
       scrollTimer.current = setInterval(() => {
         const cur = dialRef.current;
         if (!cur) return;
-        /* La escala se desliza bajo el dedo; se detiene en el límite del día sin pasarse. */
-        const room = dir > 0 ? DAY_END - cur.exact : cur.exact - DAY_START;
-        const inc = Math.min(edgeStep(Date.now() - cur.edgeSince), Math.max(0, room));
-        if (inc <= 0) { stopScroll(); cur.scrollDir = 0; publishDial(cur); return; }
-        cur.originMin += inc * dir;
-        refresh(cur);
+        cur.anchor += STEP_MIN * dir;
+        refreshValue(cur);
         publishDial(cur);
       }, AUTO_SCROLL_MS);
     }
@@ -140,12 +124,8 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
 
   const enterDial = (ang: number) => {
     const now = live.current.nowMin();
-    const anchor = clampToday(anchorFor(now));
-    const z = SPEED_ZONES[0];
-    const st: DialState = {
-      ang, knob: ang, originAng: ang, originMin: anchor, zone: 0, rate: z.rate, step: z.step,
-      exact: anchor, value: anchor, limit: 0, cancel: false, now, scrollDir: 0, edgeSince: 0,
-    };
+    const anchor = anchorFor(now);
+    const st: DialState = { entry: ang, ang, anchor, value: anchor, cancel: false, now, scrollDir: 0 };
     setMode('dial');
     buzz(HAPTICS.dial);
     publishDial(st);
@@ -176,28 +156,14 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
     const st = dialRef.current;
     const v = vector(e);
     if (!st || !v) return;
-    const ang = dialAngle(v.vx, v.vy);
+    st.ang = dialAngle(v.vx, v.vy);
     const cancel = shouldCancel(v.d);
-    if (!cancel) {
-      const z = speedZone(st.zone, v.d);
-      if (z !== st.zone) {
-        /* Re-anclar la escala en la perilla: la hora no salta al cambiar de velocidad. */
-        st.originAng = st.knob;
-        st.originMin = st.exact;
-        st.zone = z;
-        st.rate = SPEED_ZONES[z].rate;
-        st.step = SPEED_ZONES[z].step;
-      }
-      st.ang = ang;
-    }
     if (cancel !== st.cancel) {
       st.cancel = cancel;
       buzz(cancel ? HAPTICS.cancel : HAPTICS.option);
     }
-    refresh(st);
-    const dir = cancel ? 0 : edgeDirection(st.ang);
-    const atBound = (dir < 0 && st.exact <= DAY_START) || (dir > 0 && st.exact >= DAY_END);
-    setScroll(atBound ? 0 : dir);
+    setScroll(cancel ? 0 : edgeDirection(st.ang));
+    refreshValue(st);
     publishDial(st);
   };
 

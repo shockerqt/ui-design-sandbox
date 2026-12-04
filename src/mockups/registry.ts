@@ -38,7 +38,7 @@ export const mockupRegistry: MockupItem[] = [
     id: 'balance-quick-add-radial',
     title: 'Balance · Botón + gestual',
     category: 'Dashboards',
-    description: 'Botón + del prototipo de Fabián: el toque registra comida ahora; mantener o arrastrar ofrece peso u otra hora, que abre un dial de 15 min con autoavance. Hojas Base UI Dialog y estilos B/C.',
+    description: 'El HTML original del botón + de Fabián con cambios mínimos: el toque registra comida ahora; mantener o arrastrar ofrece peso u otra hora, cuyo dial acelera al alejar el dedo y se limita a hoy.',
     tags: ['Balance', 'mobile', 'gesture', 'radial', 'dial', 'haptics', 'Base UI', 'Dialog'],
     version: 'v1.1.0',
     updatedAt: '2026-12-04',

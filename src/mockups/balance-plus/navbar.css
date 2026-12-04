@@ -61,13 +61,6 @@
 .bpx-tick.is-major { stroke: #fff; stroke-width: 2.5; }
 .bpx-dial-lab { fill: rgba(255, 255, 255, 0.85); font: 600 12px var(--x-font); text-anchor: middle; dominant-baseline: middle; }
 .bpx-knob { fill: var(--x-time); stroke: #fff; stroke-width: 3; }
-.bpx-knob { transition: cx 60ms linear, cy 60ms linear; }
-.bpx-tick.is-current { stroke: var(--x-time); stroke-width: 4; }
-.bpx-tick.is-stop { stroke: #fff; stroke-width: 4; }
-.bpx-dial-lab.is-stop { font-weight: 700; font-size: 11px; fill: #fff; }
-.bpx-speed { display: inline-flex; gap: 4px; margin-top: 10px; }
-.bpx-speed i { width: 18px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); transition: background 0.15s; }
-.bpx-speed i.is-on { background: #fff; }
 .bpx-dial-edge { fill: rgba(255, 255, 255, 0.9); font: 700 15px var(--x-font); text-anchor: middle; dominant-baseline: middle; }
 
 .bpx-readout { position: absolute; left: 0; right: 0; text-align: center; color: #fff; z-index: 6; pointer-events: none; }
