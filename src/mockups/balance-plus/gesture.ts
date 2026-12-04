@@ -11,18 +11,21 @@ export const R = 112;
 export const HOLD_MS = 220;
 export const MOVE_PX = 10;
 export const DEAD_ZONE = 42;
-export const TOLERANCE_DEG = 32;
+/** Dos opciones a 90° entre sí: cada una cubre su mitad del arco superior. */
+export const TOLERANCE_DEG = 45;
 export const DIAL_DISTANCE = R - 14;
 export const CANCEL_RADIUS = 46;
 export const EDGE_DEG = 14;
 export const AUTO_SCROLL_MS = 170;
 export const STEP_MIN = 15;
 
-/** Orden de iteración del prototipo: decide los empates exactos. */
+/** Etiquetas de cada acción; 'now' es la del toque y no aparece en el radial. */
+export const ACTION_LABEL: Record<PlusAction, string> = { now: 'Comida ahora', weight: 'Peso', time: 'Comida a otra hora' };
+
+/** Opciones del radial (UDS-035): el toque ya registra comida ahora, así que no se repite. */
 export const OPTS: readonly { id: PlusAction; label: string; ang: number }[] = [
-  { id: 'now', label: 'Comida ahora', ang: 150 },
-  { id: 'weight', label: 'Peso', ang: 90 },
-  { id: 'time', label: 'Comida a otra hora', ang: 30 },
+  { id: 'weight', label: ACTION_LABEL.weight, ang: 135 },
+  { id: 'time', label: ACTION_LABEL.time, ang: 45 },
 ];
 
 /** Duración de vibración en ms para cada evento del gesto. */
@@ -31,7 +34,7 @@ export const HAPTICS = { radial: 10, option: 8, dial: 14, step: 5, hour: 12, can
 export const isHold = (elapsedMs: number, distance: number) => distance <= MOVE_PX && elapsedMs >= HOLD_MS;
 export const movedBeyond = (distance: number) => distance > MOVE_PX;
 
-/** Opción bajo el dedo: la más cercana con diferencia estricta menor a 32°, fuera de la zona muerta. */
+/** Opción bajo el dedo: la más cercana con diferencia estricta menor a TOLERANCE_DEG, fuera de la zona muerta. */
 export function pickOption(angleDeg: number, distance: number): PlusAction | null {
   if (!(distance > DEAD_ZONE)) return null;
   let best = 99;
@@ -44,6 +47,15 @@ export function pickOption(angleDeg: number, distance: number): PlusAction | nul
     }
   }
   return picked;
+}
+
+/**
+ * Resultado de soltar en el radial. maxDistance es la mayor distancia al centro del + durante el gesto:
+ * si nunca salió de la zona muerta (mantener y soltar), el menú queda abierto para elegir con un toque.
+ */
+export function releaseOutcome(hot: PlusAction | null, maxDistance: number): PlusAction | 'menu' | null {
+  if (hot) return hot;
+  return maxDistance <= DEAD_ZONE ? 'menu' : null;
 }
 
 export const shouldOpenDial = (selected: PlusAction | null, distance: number) => selected === 'time' && distance > DIAL_DISTANCE;
@@ -88,10 +100,3 @@ export const relativeLabel = (value: number, now: number) => {
   if (Math.abs(d) < 8) return 'ahora';
   return d < 0 ? `hace ${duration(d)}` : `en ${duration(d)}`;
 };
-
-/** Acción más probable para el modo mágico, según la hora y si ya hay peso hoy. */
-export function predict(hour: number, hasWeightToday: boolean): PlusAction {
-  if (!hasWeightToday && hour < 12) return 'weight';
-  if ([[7, 10], [12, 15], [19, 22]].some(([a, b]) => hour >= a && hour < b)) return 'now';
-  return 'time';
-}

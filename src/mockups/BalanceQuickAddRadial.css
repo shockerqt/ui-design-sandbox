@@ -51,10 +51,6 @@
 .bqr-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 22px; }
 .bqr-date { margin: 0 0 2px; color: var(--x-muted); font-size: 14px; text-transform: capitalize; }
 .bqr-title { margin: 0; font-family: var(--x-font-display); font-size: 34px; font-weight: var(--x-title-weight); letter-spacing: -0.02em; }
-.bqr-seg { display: flex; background: var(--x-card); border-radius: 999px; padding: 3px; }
-.bqr-seg button { border: 0; background: transparent; color: var(--x-muted); font-weight: 600; font-size: 12.5px; padding: 7px 11px; border-radius: 999px; cursor: pointer; }
-.bqr-seg button[aria-pressed='true'] { background: var(--x-app); color: var(--x-ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
-.bqr-seg button:focus-visible { outline: 2px solid var(--x-focus); outline-offset: 2px; }
 
 .bqr-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 26px; }
 .bqr-stat { background: var(--x-card); border-radius: 18px; padding: 14px 16px; }
@@ -76,12 +72,6 @@
 
 .bqr-nav { position: absolute; left: 0; right: 0; bottom: 0; }
 
-.bqr-predict {
-  position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 3; white-space: nowrap; pointer-events: none;
-  background: var(--x-card); color: var(--x-ink); font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 999px;
-  opacity: 0; transition: opacity 0.2s;
-}
-.bqr-predict.is-shown { opacity: 1; }
 .bqr-hint {
   position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 3; white-space: nowrap;
   background: var(--x-fab); color: var(--x-fab-ink); font-size: 13px; font-weight: 600; padding: 8px 13px; border-radius: 12px;

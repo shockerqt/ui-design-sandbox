@@ -15,17 +15,20 @@ Es la referencia para reemplazar `QuickAddDock` en Balance
 - `navbar.tsx`: `PlusNavBar` y `PlusButton`, compartidos con `/m/balance-navbar-study`.
 - Hojas: Base UI `Dialog` con `Portal container` en el teléfono y `modal="trap-focus"`.
 
-Controles del mockup: estilo B (prototipo) o C (tokens de Balance), tema, colores de acción y
-Menú/Mágico.
+Controles del mockup: estilo B (prototipo) o C (tokens de Balance), tema y colores de acción.
+
+UDS-035 (revisión de Fabián): el toque registra comida ahora y el radial ya no repite esa
+opción. Peso es secundario. Se eliminaron el selector Menú/Mágico y la predicción.
 
 ## Comportamiento
 
 | Paso | Regla |
 | --- | --- |
-| Toque | Menú radial con las tres opciones; el + rota 45° a ×. Scrim negro 50 %. Foco en Peso. |
+| Toque | Abre «Registrar comida» con la hora actual. Teclado: Enter o Espacio. |
 | Entrar al gesto | Mantener 220 ms, o mover más de 10 px. |
-| Opciones | Comida ahora 150°, Peso 90°, Otra hora 30°; círculos de 58 a 112 px del centro. |
-| Selección | Zona muerta 42 px; gana la opción más cercana con diferencia estricta menor a 32°. Ángulos sin envolver: los límites reales son 60° y 120° entre opciones, −2° y 182° en los bordes. |
+| Opciones | Peso 135° (↖) y Comida a otra hora 45° (↗); círculos de 58 a 112 px del centro. El + rota 45° a ×. |
+| Selección | Zona muerta 42 px desde el centro del +; gana la opción más cercana con diferencia estricta menor a 45°. Peso cubre (90°, 180°) y Otra hora (0°, 90°); 90° exacto y los bordes no seleccionan. |
+| Menú | Mantener y soltar sin salir de la zona muerta (distancia máxima al centro del + ≤ 42 px) deja abiertas las dos opciones para tocarlas, con scrim 50 % y foco en Peso. Teclado: Flecha arriba. Si el dedo salió y volvió sin elegir, se cancela. |
 | Dial | Con «Otra hora» seleccionada y distancia mayor a 98 px (R − 14). Semicírculo r = 112, scrim 78 %. |
 | Hora del dial | `anchor = floor(ahora / 15) · 15`; `valor = anchor + round(−(ángulo − ángulo de entrada) / 15) · 15`. A la izquierda más temprano. Bajo el + el ángulo se pega al borde de su lado. |
 | Autoavance | Ángulo mayor a 166° o menor a 14°: ±15 min cada 170 ms. |
@@ -35,9 +38,8 @@ Menú/Mágico.
 Háptica (`navigator.vibrate`, ms): entrar al gesto 10, entrar a una opción 8, entrar al dial
 14, cada 15 min 5, hora en punto 12, cancelar 22.
 
-Modo Mágico: el toque ejecuta la acción predicha (peso antes de las 12 si no hay peso hoy;
-comida en 7–10, 12–15 y 19–22; si no, otra hora). El + muestra su ícono y su `aria-label`
-pasa a «Toque: acción. Mantén para más opciones». El gesto sigue disponible.
+`aria-label` del +: «Registrar comida ahora. Mantén para peso u otra hora». Hint inicial:
+«Toca para comida · mantén para más».
 
 ## Hojas
 
@@ -52,12 +54,11 @@ acción repite su color en el historial. El HTML pinta toda comida con el color 
 
 ## Accesibilidad
 
-El menú por toque es la vía accesible; el gesto es un atajo. Foco visible en el + y las
+El toque y Enter registran comida; mantener y soltar, o Flecha arriba, abren el menú de peso y otra hora, que es la vía accesible sin arrastrar; el arrastre es un atajo. Foco visible en el + y las
 opciones, Escape cierra el menú, y con `prefers-reduced-motion` no hay rotación, escala ni
 deslizamiento de hojas.
 
 ## Decisión BAL-095
 
-BAL-095 pide que el toque registre comida «ahora» sin menú. El mockup usa por defecto
-Menú, como el prototipo, y deja Mágico conmutable. La recomendación es adoptar Menú y
-actualizar BAL-095 en una tarea aparte del repo `balance`; no se cambia desde UDS-034.
+Fabián eligió el toque = comida ahora (UDS-035), que es lo que pide BAL-095. No hace falta
+actualizar BAL-095; la implementación en `balance` toma este comportamiento.

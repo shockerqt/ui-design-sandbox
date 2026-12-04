@@ -24,10 +24,10 @@ const pt = (c: Point, a: number, r: number) => {
 /** Scrim, tres opciones a r=112 del +, dial semicircular y lectura de hora. Se ubica en coordenadas del contenedor. */
 export function RadialLayer({ mode, hot, dial, center, onPick, onDismiss }: Props) {
   const open = mode === 'menu' || mode === 'radial' || mode === 'dial';
-  const weightRef = useRef<HTMLButtonElement>(null);
+  const firstRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (mode !== 'menu') return;
-    const t = setTimeout(() => weightRef.current?.focus({ preventScroll: true }), 60);
+    const t = setTimeout(() => firstRef.current?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(t);
   }, [mode]);
 
@@ -44,7 +44,7 @@ export function RadialLayer({ mode, hot, dial, center, onPick, onDismiss }: Prop
         return (
           <button
             key={o.id}
-            ref={o.id === 'weight' ? weightRef : undefined}
+            ref={o.id === OPTS[0].id ? firstRef : undefined}
             type="button"
             className={`bpx-opt${hot === o.id ? ' is-hot' : ''}`}
             data-action={o.id}

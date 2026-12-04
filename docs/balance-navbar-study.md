@@ -9,8 +9,9 @@ Agregar de UDS-018 (`/m/balance-clean-redesign`). Solo cambia la barra inferior:
 
 El contenido de los tres usa las clases `bcr-*` de `BalanceCleanRedesign.css` sin modificarlas.
 Los controles cambian a la vez pantalla, tema, etiquetas (B y C) y colores de acción.
-En B y C el toque del + abre el menú radial; «Comida ahora» lleva a Agregar y las otras
-acciones solo avisan. El gesto completo está en `/m/balance-quick-add-radial`.
+En B y C el + tiene el gesto completo de `/m/balance-quick-add-radial` (UDS-035): el toque
+abre Agregar (comida ahora); mantener o arrastrar ofrece Peso (aviso) y Comida a otra hora,
+cuyo dial lleva a Agregar con la hora elegida. Antes el gesto estaba desactivado en el estudio.
 
 Los tres teléfonos usan el marco de 390 × 844 de UDS-018 para comparar justo; el prototipo
 mide 390 × 780 y conserva ese tamaño en `/m/balance-quick-add-radial`.

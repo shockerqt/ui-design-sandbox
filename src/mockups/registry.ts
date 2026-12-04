@@ -28,20 +28,20 @@ export const mockupRegistry: MockupItem[] = [
     id: 'balance-navbar-study',
     title: 'Balance · Estudio de navbar (actual, prototipo, adaptada)',
     category: 'Dashboards',
-    description: 'Tres teléfonos con el mismo Diario, Resumen y Agregar de UDS-018: la barra actual, la navbar exacta del prototipo del botón + y su versión con tokens de Balance. Tema, etiquetas y colores de acción conmutables.',
+    description: 'Tres teléfonos con el mismo Diario, Resumen y Agregar de UDS-018: la barra actual, la navbar exacta del prototipo del botón + y su versión con tokens de Balance. Tema, etiquetas y colores de acción conmutables; el + de B y C tiene el gesto completo.',
     tags: ['Balance', 'mobile', 'navbar', 'tab bar', 'comparación', 'tokens', 'dark mode'],
-    version: 'v1.0.0',
-    updatedAt: '2026-12-01',
+    version: 'v1.1.0',
+    updatedAt: '2026-12-04',
     component: BalanceNavbarStudy
   },
   {
     id: 'balance-quick-add-radial',
     title: 'Balance · Botón + gestual',
     category: 'Dashboards',
-    description: 'Botón + del prototipo de Fabián: toque abre menú radial, mantener o arrastrar registra peso o comida, y "otra hora" abre un dial de 15 min con autoavance. Modo Mágico, hojas Base UI Dialog y estilos B/C.',
+    description: 'Botón + del prototipo de Fabián: el toque registra comida ahora; mantener o arrastrar ofrece peso u otra hora, que abre un dial de 15 min con autoavance. Hojas Base UI Dialog y estilos B/C.',
     tags: ['Balance', 'mobile', 'gesture', 'radial', 'dial', 'haptics', 'Base UI', 'Dialog'],
-    version: 'v1.0.0',
-    updatedAt: '2026-12-01',
+    version: 'v1.1.0',
+    updatedAt: '2026-12-04',
     component: BalanceQuickAddRadial
   },
   {

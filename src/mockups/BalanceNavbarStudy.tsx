@@ -7,6 +7,7 @@ import type { Meal } from './balance-plus/data';
 import { PlusButton, PlusNavBar } from './balance-plus/navbar';
 import type { NavTab } from './balance-plus/navbar';
 import type { PlusAction } from './balance-plus/gesture';
+import { ACTION_LABEL, fmtTime } from './balance-plus/gesture';
 import { RadialLayer } from './balance-plus/RadialLayer';
 import { usePlusGesture } from './balance-plus/usePlusGesture';
 import './BalanceCleanRedesign.css';
@@ -253,7 +254,6 @@ function AddScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-const ACTION_TOAST: Record<PlusAction, string> = { now: 'Comida ahora', weight: 'Registrar peso', time: 'Comida a otra hora' };
 
 function PlusChrome({ variant, screen, setScreen, dark, labels, palette, phoneRef }: {
   variant: 'B' | 'C'; screen: Screen; setScreen: (s: Screen) => void; dark: boolean; labels: boolean; palette: Palette; phoneRef: RefObject<HTMLDivElement | null>;
@@ -268,16 +268,21 @@ function PlusChrome({ variant, screen, setScreen, dark, labels, palette, phoneRe
   };
   const act = (id: PlusAction) => {
     if (id === 'now') setScreen('add');
-    else show(`${ACTION_TOAST[id]} · se abre su hoja`);
+    else show(`${ACTION_LABEL[id]} · se abre su hoja`);
   };
-  const g = usePlusGesture({ containerRef: phoneRef, fabRef, nowMin: () => 13 * 60, tapOnly: true, onTap: () => g.openMenu(), onAction: act, onDialRelease: () => undefined });
+  const g = usePlusGesture({
+    containerRef: phoneRef, fabRef, nowMin: () => 13 * 60,
+    onTap: () => act('now'),
+    onAction: act,
+    onDialRelease: (min) => { setScreen('add'); show(`Comida a las ${fmtTime(min)}`); },
+  });
   const actions = palette === 'default' ? (variant === 'B' ? 'own' : 'neutral') : palette;
   const current: NavTab = screen === 'summary' ? 'summary' : 'diary';
   return (
     <div className="bpx bpx-layer" data-style={variant === 'B' ? 'proto' : 'balance'} data-theme={dark ? 'dark' : 'light'} data-actions={actions}>
       <PlusNavBar current={current} labels={labels} onTab={(t) => { if (t === 'diary' || t === 'summary') setScreen(t); }} />
       <RadialLayer mode={g.mode} hot={g.hot} dial={g.dial} center={g.center} onDismiss={g.close} onPick={(id) => { g.close(); act(id); }} />
-      <PlusButton buttonRef={fabRef} visual={g.visual} pressed={g.pressed} aria-label="Agregar registro" aria-expanded={g.mode === 'menu'} {...g.handlers} />
+      <PlusButton buttonRef={fabRef} visual={g.visual} pressed={g.pressed} aria-label="Registrar comida ahora. Mantén para peso u otra hora" aria-expanded={g.mode === 'menu'} {...g.handlers} />
       <div role="status" className={`bns-toast${toast ? ' is-shown' : ''}`}>{toast}</div>
     </div>
   );
@@ -365,7 +370,7 @@ export function BalanceNavbarStudy() {
         <p className="quiet">
           El riesgo principal es el color: el azul de peso y el ámbar de comida se confunden con proteína y carbohidratos, que en Balance
           siempre significan macros. Por eso C usa por defecto acciones neutras, distinguidas por ícono y etiqueta. En el menú del +
-          de B y C, «Comida ahora» abre Agregar; peso y otra hora solo avisan (el gesto completo está en /m/balance-quick-add-radial).
+          de B y C, el toque abre Agregar (comida ahora); mantener o arrastrar ofrece peso y otra hora, con el mismo dial de /m/balance-quick-add-radial.
         </p>
         <p><strong>Decisión pendiente (Fabián):</strong> B o C, con o sin etiquetas, y qué paleta de acciones. Recomendación del agente en docs/balance-navbar-study.md.</p>
       </section>

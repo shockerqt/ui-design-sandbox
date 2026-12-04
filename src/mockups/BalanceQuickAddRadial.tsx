@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Switch } from '@base-ui/react/switch';
 import { Tabs } from '@base-ui/react/tabs';
-import { OPTS, anchorFor, dayName, dayOf, duration, fmtTime, predict, relativeLabel } from './balance-plus/gesture';
+import { anchorFor, dayName, dayOf, duration, fmtTime, relativeLabel } from './balance-plus/gesture';
 import type { PlusAction } from './balance-plus/gesture';
 import { ActionIcon, PlusButton, PlusNavBar } from './balance-plus/navbar';
 import { RadialLayer, actionColor } from './balance-plus/RadialLayer';
@@ -13,12 +13,11 @@ import './BalanceQuickAddRadial.css';
 
 /*
  * UDS-034 · Botón + gestual de Balance, portado de docs/balance-quick-add-radial/boton-gestual.html.
- * Toque: menú (o acción predicha en Mágico). Mantener o arrastrar: gesto. "Otra hora" lleva al dial.
+ * UDS-035: el toque registra comida ahora. Mantener o arrastrar: peso u otra hora (con dial).
  */
 
 type Style = 'proto' | 'balance';
 type Palette = 'default' | 'own' | 'macros' | 'neutral';
-type TapMode = 'menu' | 'magic';
 type Entry = { id: number; type: 'weight' | 'meal'; source: PlusAction; min: number; text: string; val?: number };
 type Sheet = { kind: 'weight' } | { kind: 'meal'; min: number; source: PlusAction } | { kind: 'time' };
 
@@ -27,13 +26,12 @@ const nowMin = () => {
   return d.getHours() * 60 + d.getMinutes();
 };
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
-const LABEL: Record<PlusAction, string> = Object.fromEntries(OPTS.map((o) => [o.id, o.label])) as Record<PlusAction, string>;
+const PLUS_LABEL = 'Registrar comida ahora. Mantén para peso u otra hora';
 
 export function BalanceQuickAddRadial() {
   const [style, setStyle] = useState<Style>('proto');
   const [dark, setDark] = useState(false);
   const [palette, setPalette] = useState<Palette>('default');
-  const [tapMode, setTapMode] = useState<TapMode>('menu');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [fresh, setFresh] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -45,8 +43,6 @@ export function BalanceQuickAddRadial() {
   const inputRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
 
-  const hasWeightToday = entries.some((e) => e.type === 'weight' && dayOf(e.min) === 0);
-  const predicted = predict(new Date().getHours(), hasWeightToday);
   const lastWeight = [...entries].reverse().find((e) => e.type === 'weight')?.val ?? 72.4;
 
   const show = (msg: string) => {
@@ -69,14 +65,13 @@ export function BalanceQuickAddRadial() {
     containerRef: phoneRef,
     fabRef,
     nowMin,
-    onTap: () => (tapMode === 'magic' ? act(predicted) : g.openMenu()),
+    onTap: () => { setHintGone(true); act('now'); },
     onAction: act,
     onDialRelease: (min) => setSheet({ kind: 'meal', min, source: 'time' }),
     onGestureStart: () => setHintGone(true),
   });
 
   const actions = palette === 'default' ? (style === 'proto' ? 'own' : 'neutral') : palette;
-  const magic = tapMode === 'magic' && g.mode === 'idle' ? predicted : null;
   const sorted = [...entries].sort((a, b) => b.min - a.min);
   const weightText = [...entries].reverse().find((e) => e.type === 'weight')?.text ?? '—';
   const mealsToday = entries.filter((e) => e.type === 'meal' && dayOf(e.min) === 0).length;
@@ -119,12 +114,11 @@ export function BalanceQuickAddRadial() {
           <h1>Botón + gestual</h1>
           <p>Registrar peso y comidas sin pasar por menús. Funciona con mouse o con el dedo.</p>
           <dl>
-            <dt>Tocar</dt><dd>Abre el menú con las tres acciones.</dd>
-            <dt><i className="bqr-swatch" style={{ background: 'var(--x-weight)' }} />Mantener ↑</dt><dd>Registrar peso.</dd>
-            <dt><i className="bqr-swatch" style={{ background: 'var(--x-now)' }} />Mantener ↖</dt><dd>Comida en la hora actual.</dd>
+            <dt><i className="bqr-swatch" style={{ background: 'var(--x-now)' }} />Tocar</dt><dd>Registrar comida ahora.</dd>
+            <dt><i className="bqr-swatch" style={{ background: 'var(--x-weight)' }} />Mantener ↖</dt><dd>Registrar peso.</dd>
             <dt><i className="bqr-swatch" style={{ background: 'var(--x-time)' }} />Mantener ↗</dt><dd>Sigue arrastrando y aparece un dial: a la izquierda es más temprano, a la derecha más tarde. Cada marca son 15 minutos y en los bordes la hora avanza sola.</dd>
+            <dt>Mantener y soltar</dt><dd>Deja abierto el menú con peso y otra hora, para elegir con un toque.</dd>
             <dt>Volver al +</dt><dd>En el dial, cancela el gesto.</dd>
-            <dt>Mágico</dt><dd>El toque hace la acción más probable según la hora y lo que ya registraste hoy.</dd>
           </dl>
         </aside>
 
@@ -134,10 +128,6 @@ export function BalanceQuickAddRadial() {
               <div>
                 <p className="bqr-date">{today}</p>
                 <h2 className="bqr-title">Hoy</h2>
-              </div>
-              <div className="bqr-seg" role="group" aria-label="Qué hace el toque">
-                <button type="button" aria-pressed={tapMode === 'menu'} onClick={() => setTapMode('menu')}>Menú</button>
-                <button type="button" aria-pressed={tapMode === 'magic'} onClick={() => setTapMode('magic')}>Mágico</button>
               </div>
             </header>
             <section className="bqr-stats">
@@ -160,14 +150,12 @@ export function BalanceQuickAddRadial() {
           <div className="bqr-nav"><PlusNavBar current="diary" labels={false} /></div>
 
           <RadialLayer mode={g.mode} hot={g.hot} dial={g.dial} center={g.center} onDismiss={g.close} onPick={(id) => { g.close(); act(id); }} />
-          <div className={`bqr-hint${hintGone ? ' is-gone' : ''}`}>Mantén presionado y desliza</div>
-          <div className={`bqr-predict${magic && hintGone && !sheet ? ' is-shown' : ''}`}>Toca: {LABEL[predicted]}</div>
+          <div className={`bqr-hint${hintGone ? ' is-gone' : ''}`}>Toca para comida · mantén para más</div>
           <PlusButton
             buttonRef={fabRef}
             visual={g.visual}
             pressed={g.pressed}
-            magic={magic}
-            aria-label={tapMode === 'magic' ? `Toque: ${LABEL[predicted]}. Mantén para más opciones` : 'Agregar registro'}
+            aria-label={PLUS_LABEL}
             aria-expanded={g.mode === 'menu'}
             {...g.handlers}
           />

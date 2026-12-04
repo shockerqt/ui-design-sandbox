@@ -48,19 +48,17 @@ export type PlusVisual = 'idle' | 'x' | 'cancel';
 type PlusButtonProps = Omit<HTMLAttributes<HTMLButtonElement>, 'children'> & {
   visual: PlusVisual;
   pressed?: boolean;
-  magic?: PlusAction | null;
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
 /** Botón + de 64 px que sobresale de la barra; rota a × con el menú y se vuelve rojo al cancelar. */
-export function PlusButton({ visual, pressed, magic, buttonRef, className, ...rest }: PlusButtonProps) {
-  const cls = ['bpx-fab', pressed ? 'is-down' : '', visual !== 'idle' ? 'is-x' : '', visual === 'cancel' ? 'is-cancel' : '', magic ? 'is-magic' : '', className ?? '']
+export function PlusButton({ visual, pressed, buttonRef, className, ...rest }: PlusButtonProps) {
+  const cls = ['bpx-fab', pressed ? 'is-down' : '', visual !== 'idle' ? 'is-x' : '', visual === 'cancel' ? 'is-cancel' : '', className ?? '']
     .filter(Boolean)
     .join(' ');
   return (
     <button ref={buttonRef} type="button" className={cls} {...rest}>
       <span aria-hidden="true" className="bpx-plus" />
-      <span aria-hidden="true" className="bpx-magic-ic">{magic && <ActionIcon id={magic} />}</span>
     </button>
   );
 }

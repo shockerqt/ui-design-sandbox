@@ -27,10 +27,6 @@
 .bpx-plus::before, .bpx-plus::after { content: ''; position: absolute; left: 50%; top: 50%; background: currentColor; border-radius: 2px; }
 .bpx-plus::before { width: 24px; height: 3px; margin: -1.5px 0 0 -12px; }
 .bpx-plus::after { width: 3px; height: 24px; margin: -12px 0 0 -1.5px; }
-.bpx-magic-ic { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.15s; }
-.bpx-magic-ic svg { width: 26px; height: 26px; }
-.bpx-fab.is-magic:not(.is-x) .bpx-plus { opacity: 0; }
-.bpx-fab.is-magic:not(.is-x) .bpx-magic-ic { opacity: 1; }
 .bpx-fab.is-x .bpx-plus { transform: rotate(45deg); }
 .bpx-fab.is-cancel { background: var(--x-cancel); color: #fff; }
 

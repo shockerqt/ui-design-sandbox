@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
 import {
   AUTO_SCROLL_MS, HAPTICS, HOLD_MS, STEP_MIN, anchorFor, angleOf, dialAngle, dialMinutes, edgeDirection,
-  mod, movedBeyond, pickOption, shouldCancel, shouldOpenDial,
+  mod, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial,
 } from './gesture';
 import type { PlusAction } from './gesture';
 import type { PlusVisual } from './navbar';
@@ -20,8 +20,6 @@ type Options = {
   onAction: (id: PlusAction) => void;
   onDialRelease: (minutes: number) => void;
   onGestureStart?: () => void;
-  /** Sin gesto: el toque abre el menú y nada más (estudio de navbar). */
-  tapOnly?: boolean;
 };
 
 const buzz = (ms: number) => {
@@ -33,7 +31,7 @@ const buzz = (ms: number) => {
 };
 
 /** Toque, mantener/arrastrar, dial de hora y cancelación sobre un único pointer capturado por el +. */
-export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, onDialRelease, onGestureStart, tapOnly }: Options) {
+export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, onDialRelease, onGestureStart }: Options) {
   const [mode, setModeState] = useState<GestureMode>('idle');
   const [hot, setHotState] = useState<PlusAction | null>(null);
   const [dial, setDialState] = useState<DialState | null>(null);
@@ -44,6 +42,7 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
   const hotRef = useRef<PlusAction | null>(null);
   const dialRef = useRef<DialState | null>(null);
   const startRef = useRef<Point>({ x: 0, y: 0 });
+  const maxDistRef = useRef(0);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const live = useRef({ nowMin, onTap, onAction, onDialRelease, onGestureStart });
@@ -92,6 +91,7 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
   const openMenu = useCallback(() => openOverlay('menu'), [measure]);
 
   const enterRadial = () => {
+    maxDistRef.current = 0;
     openOverlay('radial');
     buzz(HAPTICS.radial);
     live.current.onGestureStart?.();
@@ -142,6 +142,7 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
   const updateRadial = (e: PointerEvent) => {
     const v = vector(e);
     if (!v) return;
+    maxDistRef.current = Math.max(maxDistRef.current, v.d);
     const ang = angleOf(v.vx, v.vy);
     const next = pickOption(ang, v.d);
     if (next !== hotRef.current) {
@@ -175,11 +176,10 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
     setMode('pressing');
     setPressed(true);
     startRef.current = { x: e.clientX, y: e.clientY };
-    if (!tapOnly) holdTimer.current = setTimeout(() => { if (modeRef.current === 'pressing') enterRadial(); }, HOLD_MS);
+    holdTimer.current = setTimeout(() => { if (modeRef.current === 'pressing') enterRadial(); }, HOLD_MS);
   };
 
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
-    if (tapOnly) return;
     if (modeRef.current === 'pressing') {
       if (movedBeyond(Math.hypot(e.clientX - startRef.current.x, e.clientY - startRef.current.y))) {
         clearHold();
@@ -198,9 +198,14 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
       setMode('idle');
       live.current.onTap();
     } else if (m === 'radial') {
-      const s = hotRef.current;
-      close();
-      if (s) live.current.onAction(s);
+      const out = releaseOutcome(hotRef.current, maxDistRef.current);
+      if (out === 'menu') {
+        setHot(null);
+        setMode('menu');
+      } else {
+        close();
+        if (out) live.current.onAction(out);
+      }
     } else if (m === 'dial') {
       const st = dialRef.current;
       close();
@@ -215,6 +220,9 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
       e.preventDefault();
       if (modeRef.current === 'menu') close();
       else if (modeRef.current === 'idle') live.current.onTap();
+    } else if (e.key === 'ArrowUp' && modeRef.current === 'idle') {
+      e.preventDefault();
+      openOverlay('menu');
     }
   };
 
