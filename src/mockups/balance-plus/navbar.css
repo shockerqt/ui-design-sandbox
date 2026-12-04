@@ -1,0 +1,77 @@
+/* Navbar y botón + del prototipo (boton-gestual.html, .tabbar y .fab). Solo lee --x-*. */
+.bpx-tabbar {
+  position: relative; flex: 0 0 auto; height: 84px;
+  display: grid; grid-template-columns: 1fr 1fr 84px 1fr 1fr; align-items: start; padding-top: 16px;
+  background: var(--x-bar); border-top: 1px solid var(--x-line); z-index: 2;
+  font-family: var(--x-font);
+}
+.bpx-tab {
+  display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; background: transparent;
+  color: var(--x-muted); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.bpx-tab[aria-current='page'] { color: var(--x-ink); }
+.bpx-tab svg { width: 24px; height: 24px; }
+.bpx-tab-label { font-size: 12px; font-weight: 500; line-height: 1.2; }
+.bpx-tab:focus-visible { outline: 2px solid var(--x-focus); outline-offset: 2px; border-radius: 8px; }
+
+.bpx-fab {
+  position: absolute; left: 50%; bottom: 44px; width: 64px; height: 64px; margin-left: -32px; padding: 0;
+  border-radius: 50%; border: 0; background: var(--x-fab); color: var(--x-fab-ink);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28); cursor: pointer; z-index: 8;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.bpx-fab:focus-visible { outline: 3px solid var(--x-focus); outline-offset: 4px; }
+.bpx-fab.is-down { transform: scale(0.92); }
+.bpx-plus { position: absolute; inset: 0; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.15s; }
+.bpx-plus::before, .bpx-plus::after { content: ''; position: absolute; left: 50%; top: 50%; background: currentColor; border-radius: 2px; }
+.bpx-plus::before { width: 24px; height: 3px; margin: -1.5px 0 0 -12px; }
+.bpx-plus::after { width: 3px; height: 24px; margin: -12px 0 0 -1.5px; }
+.bpx-magic-ic { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.15s; }
+.bpx-magic-ic svg { width: 26px; height: 26px; }
+.bpx-fab.is-magic:not(.is-x) .bpx-plus { opacity: 0; }
+.bpx-fab.is-magic:not(.is-x) .bpx-magic-ic { opacity: 1; }
+.bpx-fab.is-x .bpx-plus { transform: rotate(45deg); }
+.bpx-fab.is-cancel { background: var(--x-cancel); color: #fff; }
+
+/* Capa radial (boton-gestual.html, overlay gestual). Posicionada en el contenedor del teléfono. */
+.bpx-radial { position: absolute; inset: 0; pointer-events: none; z-index: 4; font-family: var(--x-font); }
+.bpx-scrim { position: absolute; inset: 0; background: rgba(10, 12, 16, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.2s, background 0.2s; }
+.bpx-radial.is-open .bpx-scrim { opacity: 1; pointer-events: auto; }
+.bpx-radial.is-dialing .bpx-scrim { background: rgba(8, 10, 14, 0.78); }
+.bpx-radial.is-cancelling .bpx-scrim { background: rgba(40, 8, 10, 0.7); }
+
+.bpx-opt {
+  position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; padding: 0; border-radius: 50%; border: 0;
+  background: var(--x-bar); color: var(--c); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  opacity: 0; transform: scale(0.3); pointer-events: none; z-index: 6; cursor: pointer; font: inherit;
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.12s, color 0.12s;
+}
+.bpx-opt svg { width: 25px; height: 25px; }
+.bpx-opt-label {
+  position: absolute; top: 66px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+.bpx-radial.is-open .bpx-opt { opacity: 1; transform: scale(1); }
+.bpx-radial.is-menu .bpx-opt { pointer-events: auto; }
+.bpx-opt.is-hot { transform: scale(1.2) !important; background: var(--c); color: var(--x-on-action); }
+.bpx-opt:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.bpx-radial.is-dialing .bpx-opt { opacity: 0 !important; transform: scale(0.5) !important; }
+
+.bpx-dial { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
+.bpx-radial.is-cancelling .bpx-dial { opacity: 0.25; }
+.bpx-ring { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 30; }
+.bpx-tick { stroke: rgba(255, 255, 255, 0.45); stroke-width: 2; stroke-linecap: round; }
+.bpx-tick.is-major { stroke: #fff; stroke-width: 2.5; }
+.bpx-dial-lab { fill: rgba(255, 255, 255, 0.85); font: 600 12px var(--x-font); text-anchor: middle; dominant-baseline: middle; }
+.bpx-knob { fill: var(--x-time); stroke: #fff; stroke-width: 3; }
+.bpx-dial-edge { fill: rgba(255, 255, 255, 0.9); font: 700 15px var(--x-font); text-anchor: middle; dominant-baseline: middle; }
+
+.bpx-readout { position: absolute; left: 0; right: 0; text-align: center; color: #fff; z-index: 6; pointer-events: none; }
+.bpx-readout-t {
+  display: block; font-family: var(--x-font-display); font-size: 64px; font-weight: 800; letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; line-height: 1; animation: bpx-tick 0.14s ease-out;
+}
+.bpx-readout-r { display: block; font-size: 15px; opacity: 0.8; margin-top: 8px; }
+.bpx-readout-a { display: block; font-size: 13px; opacity: 0.6; margin-top: 18px; }
+@keyframes bpx-tick { 50% { transform: scale(1.05); } }

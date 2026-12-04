@@ -1,0 +1,23 @@
+/* UDS-034 · Estudio de navbar. El contenido usa BalanceCleanRedesign.css (.bcr); la barra B/C, balance-plus. */
+.bns .bcr-canvas { align-items: flex-start; }
+.bns-board { width: 390px; }
+.bns-board-head { display: flex; flex-direction: column; gap: 2px; min-height: 62px; }
+.bns-board-head strong { font-family: var(--b-font-display); font-size: 17px; letter-spacing: -0.01em; }
+.bns-phone { position: relative; }
+.bns-scroll { padding-bottom: 16px; }
+.bns-add-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 4px; font-size: 14px; }
+.bns-add-total .bcr-primary { min-height: 44px; padding: 0 20px; font-size: 15px; }
+
+.bns-toast {
+  position: absolute; left: 50%; top: 18px; transform: translate(-50%, -80px); z-index: 12; white-space: nowrap;
+  background: var(--x-fab); color: var(--x-fab-ink); font-family: var(--x-font); font-weight: 600; font-size: 14px;
+  padding: 10px 16px; border-radius: 999px; transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); pointer-events: none;
+}
+.bns-toast.is-shown { transform: translate(-50%, 0); }
+
+.bns-notes { max-width: 1250px; margin: 0 auto; padding: 0 28px 56px; display: flex; flex-direction: column; gap: 14px; line-height: 1.5; }
+.bns-notes p { margin: 0; max-width: 80ch; }
+.bns-table { width: 100%; border-collapse: collapse; background: var(--b-surface); border: 1px solid var(--b-line); border-radius: 16px; overflow: hidden; font-size: 14px; }
+.bns-table th, .bns-table td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--b-track); vertical-align: top; }
+.bns-table thead th { border-top: 0; color: var(--b-ink-2); font-weight: 500; }
+.bns-table tbody th { font-weight: 600; }
