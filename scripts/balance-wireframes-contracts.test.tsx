@@ -347,20 +347,38 @@ assert.equal(predict(8, true), 'now');
 assert.equal(predict(16, true), 'time');
 
 const navbarStudyHTML = route('/m/balance-navbar-study');
-for (const label of ['A · Actual', 'B · Prototipo', 'C · Adaptada']) assert.match(navbarStudyHTML, new RegExp(label));
-assert.equal((navbarStudyHTML.match(/class="bpx-tabbar"/g) ?? []).length, 2);
-assert.match(navbarStudyHTML, /class="bcr-tabbar"/);
+for (const label of ['A · Actual', 'B · Prototipo', 'C · Adaptada', 'D · Híbrida', 'E · Flotante corregida']) assert.match(navbarStudyHTML, new RegExp(label));
+// UDS-036: B, C y E usan PlusNavBar; A y D usan .bcr-tabbar. B y C conservan el marcado de UDS-034 (sin data-shape).
+assert.equal((navbarStudyHTML.match(/class="bpx-tabbar"/g) ?? []).length, 3);
+assert.equal((navbarStudyHTML.match(/class="bpx-tabbar" data-labels=/g) ?? []).length, 2);
+assert.equal((navbarStudyHTML.match(/data-shape="float"/g) ?? []).length, 1);
+assert.equal((navbarStudyHTML.match(/class="bcr-tabbar"/g) ?? []).length, 2);
+assert.match(navbarStudyHTML, /class="bpx-fab is-inline"/);
+assert.match(navbarStudyHTML, /class="bpx-fab is-float"/);
+assert.match(navbarStudyHTML, /class="bpx-home"/);
 assert.match(navbarStudyHTML, /data-style="proto"/);
 assert.match(navbarStudyHTML, /data-style="balance"/);
 const quickAddHTML = route('/m/balance-quick-add-radial');
 assert.match(quickAddHTML, /Registros/);
 assert.match(quickAddHTML, /aria-label="Agregar registro"/);
 assert.match(quickAddHTML, /Mantén presionado y desliza/);
-for (const id of ['balance-navbar-study', 'balance-quick-add-radial']) {
+const quickAddItem = mockupRegistry.find((m) => m.id === 'balance-quick-add-radial')!;
+assert.equal(quickAddItem.version, 'v1.0.0');
+assert.equal(quickAddItem.updatedAt, '2026-12-01');
+for (const [id, version] of [['balance-navbar-study', 'v1.1.0'], ['balance-prototype-style', 'v1.0.0']]) {
   const item = mockupRegistry.find((m) => m.id === id)!;
   assert.ok(item, id);
-  assert.equal(item.version, 'v1.0.0');
-  assert.equal(item.updatedAt, '2026-12-01');
+  assert.equal(item.version, version);
+  assert.equal(item.updatedAt, '2026-12-04');
 }
+// UDS-036: estética del prototipo, dos franjas (claro y oscuro) con Diario, Resumen y Agregar.
+const protoStyleHTML = route('/m/balance-prototype-style');
+assert.equal((protoStyleHTML.match(/class="bpx bps-band"/g) ?? []).length, 2);
+assert.match(protoStyleHTML, /data-style="proto" data-theme="light"/);
+assert.match(protoStyleHTML, /data-style="proto" data-theme="dark"/);
+assert.equal((protoStyleHTML.match(/class="bps-phone"/g) ?? []).length, 6);
+assert.equal((protoStyleHTML.match(/data-shape="float"/g) ?? []).length, 4);
+assert.equal((protoStyleHTML.match(/class="bpx-fab is-float"/g) ?? []).length, 4);
+for (const text of ['Comidas', 'Resumen', 'Agregar', 'Macros promedio']) assert.match(protoStyleHTML, new RegExp(text));
 
-console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, and UDS-034 plus-gesture boundaries and SSR pass.');
+console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, UDS-034 plus-gesture boundaries and SSR, and UDS-036 navbar D/E and prototype-style SSR pass.');

@@ -22,17 +22,28 @@ import { ZachLiveMap } from './ZachLiveMap';
 import { ZachCompactPanel } from './ZachCompactPanel';
 import { BalanceNavbarStudy } from './BalanceNavbarStudy';
 import { BalanceQuickAddRadial } from './BalanceQuickAddRadial';
+import { BalancePrototypeStyle } from './BalancePrototypeStyle';
 
 export const mockupRegistry: MockupItem[] = [
   {
     id: 'balance-navbar-study',
-    title: 'Balance · Estudio de navbar (actual, prototipo, adaptada)',
+    title: 'Balance · Estudio de navbar (A–E)',
     category: 'Dashboards',
-    description: 'Tres teléfonos con el mismo Diario, Resumen y Agregar de UDS-018: la barra actual, la navbar exacta del prototipo del botón + y su versión con tokens de Balance. Tema, etiquetas y colores de acción conmutables.',
+    description: 'Cinco teléfonos con el mismo Diario, Resumen y Agregar de UDS-018: la barra actual, la navbar exacta del prototipo del botón +, su versión con tokens de Balance, la híbrida (barra actual con el gesto) y el + flotante corregido. Tema, etiquetas y colores de acción conmutables.',
     tags: ['Balance', 'mobile', 'navbar', 'tab bar', 'comparación', 'tokens', 'dark mode'],
-    version: 'v1.0.0',
-    updatedAt: '2026-12-01',
+    version: 'v1.1.0',
+    updatedAt: '2026-12-04',
     component: BalanceNavbarStudy
+  },
+  {
+    id: 'balance-prototype-style',
+    title: 'Balance · Estética del prototipo (claro y oscuro)',
+    category: 'Dashboards',
+    description: 'Diario, Resumen y Agregar de Balance con los tokens del prototipo del botón + (Figtree, fondo liso, tarjetas sin borde, + de color opuesto), en claro y oscuro a la vez. Barra D/E con el gesto completo.',
+    tags: ['Balance', 'mobile', 'restyle', 'Figtree', 'dark mode', 'gesture', 'navbar'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-04',
+    component: BalancePrototypeStyle
   },
   {
     id: 'balance-quick-add-radial',

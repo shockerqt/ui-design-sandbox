@@ -77,3 +77,30 @@ Si gana C no hacen falta colores nuevos: `tabBar.height = 84`, `tabBar.iconSize 
 `fab.size = 64`, `fab.offsetBottom = 44`, `fab.shadow = { y: 8, blur: 22, opacity: 0.28 }`,
 `fab.background = ink`, `fab.foreground = onInk`, `gesture.cancel = '#E5484D'`.
 Si gana B, además `background = '#FFFFFF' / '#15171B'` y la familia Figtree.
+
+## UDS-036 · Variantes D y E
+
+Al revisar B y C en el estudio, no convencieron. Diagnóstico:
+
+- La estética del prototipo está en toda la pantalla, no en la barra. Ver `docs/balance-prototype-style.md` y
+  `/m/balance-prototype-style`.
+- La barra mide 84 px y los íconos van arriba (`padding-top` 16), así que quedan unos 44 px vacíos debajo.
+- El centro del + queda unos 20 px sobre la fila de íconos y el `border-top` lo cruza por detrás.
+- El círculo que sobresale no comparte el lenguaje de rectángulos redondeados de Balance.
+- La pestaña activa solo se distingue por color, y el ícono de Diario del prototipo se lee como un rectángulo
+  vacío.
+
+| Variante | Barra | Botón + |
+| --- | --- | --- |
+| **D · Híbrida** | `.bcr-tabbar` de A, sin cambios | `PlusButton` con `is-inline`: 60 × 52, radio 18, en la fila. Abre el menú radial. |
+| **E · Flotante corregida** | `PlusNavBar shape="float"`: fila de 52 px con etiquetas, píldora `card` en la activa, zona segura de 28 px con indicador de inicio | `PlusButton` con `is-float`: círculo de 60 que sobresale 12 px, halo de 6 px del color de la barra que recorta la línea |
+
+`shape="proto"` es el valor por defecto y conserva el marcado de B y C de UDS-034. E siempre lleva etiquetas.
+Con los tokens de Balance (`--x-app` ≠ `--x-bar`), el halo de E se ve también sobre el contenido: es el recorte
+buscado.
+
+### Recomendación del agente (pendiente de decisión de Fabián)
+
+- Si Balance mantiene su estética UDS-018: **D**. El gesto no necesita que el + sobresalga, y D no agrega ninguna
+  forma nueva.
+- Si se adopta la estética del prototipo: **E**, que es la que se ve en `/m/balance-prototype-style`.

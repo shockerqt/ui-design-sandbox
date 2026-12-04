@@ -21,3 +21,8 @@
 .bns-table th, .bns-table td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--b-track); vertical-align: top; }
 .bns-table thead th { border-top: 0; color: var(--b-ink-2); font-weight: 500; }
 .bns-table tbody th { font-weight: 600; }
+
+/* UDS-036 · E: el + sobresale 12 px sobre la barra; el contenido deja ese aire al final. */
+.bns-board[data-variant='E'] .bns-scroll { padding-bottom: 28px; }
+/* Opciones del radial de D y E: forma circular con foco (ver navbar.css, :focus-visible del shell). */
+.bns-board:is([data-variant='D'], [data-variant='E']) .bpx-opt:focus-visible { border-radius: 50%; }

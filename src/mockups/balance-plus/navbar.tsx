@@ -24,21 +24,34 @@ const TAB_ICONS: Record<NavTab, ReactNode> = {
 
 export const TAB_LABELS: Record<NavTab, string> = { diary: 'Diario', measures: 'Mediciones', summary: 'Resumen', profile: 'Perfil' };
 
-/** Barra inferior de 84 px con el hueco central de 84 px para el +. */
-export function PlusNavBar({ current, labels, onTab }: { current: NavTab; labels: boolean; onTab?: (tab: NavTab) => void }) {
+/* Diario legible para la forma float (UDS-036): hoja con renglones en vez del libro del prototipo. */
+const DIARY_FLOAT = <><path d="M6 3.5h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" /><path d="M9 8.5h6M9 12h6M9 15.5h3.5" /></>;
+
+/**
+ * proto: barra de 84 px del prototipo, hueco de 84 px para el + (UDS-034, variante B).
+ * float: fila de 52 px centrada con etiquetas, píldora en la pestaña activa y zona segura con
+ * indicador de inicio; el + flota 12 px sobre la línea (UDS-036, variante E).
+ */
+export type NavShape = 'proto' | 'float';
+
+export function PlusNavBar({ current, labels, onTab, shape = 'proto' }: { current: NavTab; labels: boolean; onTab?: (tab: NavTab) => void; shape?: NavShape }) {
+  /* proto conserva el marcado exacto de UDS-034 (SVG hijo directo); solo float envuelve el ícono para la píldora. */
   const tab = (id: NavTab) => (
     <button key={id} type="button" className="bpx-tab" aria-current={current === id ? 'page' : undefined} aria-label={labels ? undefined : TAB_LABELS[id]} onClick={() => onTab?.(id)}>
-      <svg aria-hidden="true" {...SVG}>{TAB_ICONS[id]}</svg>
+      {shape === 'float'
+        ? <span aria-hidden="true" className="bpx-tab-ic"><svg aria-hidden="true" {...SVG}>{id === 'diary' ? DIARY_FLOAT : TAB_ICONS[id]}</svg></span>
+        : <svg aria-hidden="true" {...SVG}>{TAB_ICONS[id]}</svg>}
       {labels && <span className="bpx-tab-label">{TAB_LABELS[id]}</span>}
     </button>
   );
   return (
-    <nav aria-label="Secciones" className="bpx-tabbar" data-labels={labels ? 'on' : 'off'}>
+    <nav aria-label="Secciones" className="bpx-tabbar" data-shape={shape === 'float' ? 'float' : undefined} data-labels={labels ? 'on' : 'off'}>
       {tab('diary')}
       {tab('measures')}
       <span aria-hidden="true" />
       {tab('summary')}
       {tab('profile')}
+      {shape === 'float' && <span aria-hidden="true" className="bpx-home" />}
     </nav>
   );
 }
