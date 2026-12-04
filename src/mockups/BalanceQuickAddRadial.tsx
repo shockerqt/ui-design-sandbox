@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Switch } from '@base-ui/react/switch';
 import { Tabs } from '@base-ui/react/tabs';
-import { anchorFor, dayName, dayOf, duration, fmtTime, relativeLabel } from './balance-plus/gesture';
+import { DIAL_MODES, anchorFor, dayName, dayOf, duration, fmtTime, relativeLabel } from './balance-plus/gesture';
+import type { DialMode } from './balance-plus/gesture';
 import type { PlusAction } from './balance-plus/gesture';
 import { ActionIcon, PlusButton, PlusNavBar } from './balance-plus/navbar';
 import { RadialLayer, actionColor } from './balance-plus/RadialLayer';
@@ -32,6 +33,7 @@ export function BalanceQuickAddRadial() {
   const [style, setStyle] = useState<Style>('proto');
   const [dark, setDark] = useState(false);
   const [palette, setPalette] = useState<Palette>('default');
+  const [dialMode, setDialMode] = useState<DialMode>('accel');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [fresh, setFresh] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -69,6 +71,7 @@ export function BalanceQuickAddRadial() {
     onAction: act,
     onDialRelease: (min) => setSheet({ kind: 'meal', min, source: 'time' }),
     onGestureStart: () => setHintGone(true),
+    dialMode,
   });
 
   const actions = palette === 'default' ? (style === 'proto' ? 'own' : 'neutral') : palette;
@@ -100,6 +103,7 @@ export function BalanceQuickAddRadial() {
           <span>Prototipo de Fabián portado a React. Estilo B es el prototipo exacto; C usa los tokens de Balance.</span>
         </div>
         <Seg label="Estilo" value={style} onChange={setStyle} items={[['proto', 'B · Prototipo'], ['balance', 'C · Balance']]} />
+        <Seg label="Velocidad del dial" value={dialMode} onChange={setDialMode} items={DIAL_MODES.map(([v, l]) => [v, l] as [DialMode, string])} />
         <Seg label="Colores de acción" value={palette} onChange={setPalette} items={[['default', 'Por estilo'], ['own', 'Propios'], ['macros', 'Macros'], ['neutral', 'Neutros']]} />
         <label className="bqr-switch">
           <Switch.Root className="bqr-switch-root" checked={dark} onCheckedChange={(v) => setDark(v)}>
@@ -116,7 +120,7 @@ export function BalanceQuickAddRadial() {
           <dl>
             <dt><i className="bqr-swatch" style={{ background: 'var(--x-now)' }} />Tocar</dt><dd>Registrar comida ahora.</dd>
             <dt><i className="bqr-swatch" style={{ background: 'var(--x-weight)' }} />Mantener ↖</dt><dd>Registrar peso.</dd>
-            <dt><i className="bqr-swatch" style={{ background: 'var(--x-time)' }} />Mantener ↗</dt><dd>Sigue arrastrando y aparece un dial: a la izquierda es más temprano, a la derecha más tarde. Cada marca son 15 minutos y en los bordes la hora avanza sola.</dd>
+            <dt><i className="bqr-swatch" style={{ background: 'var(--x-time)' }} />Mantener ↗</dt><dd>Sigue arrastrando y aparece un dial: a la izquierda es más temprano, a la derecha más tarde. En «Acelera», alejar el dedo del + avanza más rápido (pasos de 15, 30 y 60 min) y en los bordes la hora avanza sola, cada vez más rápido.</dd>
             <dt>Mantener y soltar</dt><dd>Deja abierto el menú con peso y otra hora, para elegir con un toque.</dd>
             <dt>Volver al +</dt><dd>En el dial, cancela el gesto.</dd>
           </dl>

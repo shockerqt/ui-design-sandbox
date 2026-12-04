@@ -64,14 +64,18 @@ export function RadialLayer({ mode, hot, dial, center, onPick, onDismiss }: Prop
   );
 }
 
+/** Ángulo de la hora t en el dial: el dedo está en dial.exact y cada grado vale dial.rate minutos. */
+const angleForTime = (dial: DialState, t: number) => dial.ang + (dial.exact - t) / dial.rate;
+
 function Dial({ dial, center: c }: { dial: DialState; center: Point }) {
-  const kMin = Math.ceil((0 - dial.entry) / 15);
-  const kMax = Math.floor((180 - dial.entry) / 15);
+  const tick = dial.step;
+  const tLo = Math.ceil((dial.exact - (180 - dial.ang) * dial.rate) / tick);
+  const tHi = Math.floor((dial.exact + dial.ang * dial.rate) / tick);
   const ticks = [];
-  for (let k = kMin; k <= kMax; k++) {
-    const a = dial.entry + k * 15;
-    const t = dial.anchor - k * 15;
-    const major = mod(t, 60) === 0;
+  for (let k = tLo; k <= tHi; k++) {
+    const t = k * tick;
+    const a = angleForTime(dial, t);
+    const major = mod(t, dial.step >= 60 ? 180 : 60) === 0;
     const [x1, y1] = pt(c, a, R - (major ? 13 : 8));
     const [x2, y2] = pt(c, a, R + (major ? 13 : 8));
     ticks.push(<line key={`t${k}`} className={`bpx-tick${major ? ' is-major' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2} />);
@@ -80,7 +84,7 @@ function Dial({ dial, center: c }: { dial: DialState; center: Point }) {
       ticks.push(<text key={`l${k}`} className="bpx-dial-lab" x={lx} y={ly}>{fmtTime(t)}</text>);
     }
   }
-  const [kx, ky] = pt(c, dial.entry - (dial.value - dial.anchor), R);
+  const [kx, ky] = pt(c, angleForTime(dial, dial.value), R);
   const edge = dial.scrollDir ? pt(c, dial.scrollDir < 0 ? 180 : 0, R + 34) : null;
   return (
     <svg className="bpx-dial" aria-hidden="true">
@@ -98,7 +102,7 @@ function Readout({ dial, center }: { dial: DialState; center: Point }) {
     <div className="bpx-readout" aria-live="polite" style={{ top: Math.max(20, center.y - R - 190) }}>
       <span key={dial.value} className="bpx-readout-t">{fmtTime(dial.value)}</span>
       <span className="bpx-readout-r">{relativeLabel(dial.value, dial.now)}{day !== 0 ? ` · ${dayName(dial.value)}` : ''}</span>
-      <span className="bpx-readout-a">{dial.cancel ? 'Suelta para cancelar' : 'Suelta para registrar · vuelve al + para cancelar'}</span>
+      <span className="bpx-readout-a">{dial.cancel ? 'Suelta para cancelar' : `Paso ${dial.step >= 60 ? '1 h' : `${dial.step} min`} · vuelve al + para cancelar`}</span>
     </div>
   );
 }

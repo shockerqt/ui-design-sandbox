@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
 import {
-  AUTO_SCROLL_MS, HAPTICS, HOLD_MS, STEP_MIN, anchorFor, angleOf, dialAngle, dialMinutes, edgeDirection,
-  mod, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial,
+  AUTO_SCROLL_MS, HAPTICS, HOLD_MS, anchorFor, angleOf, dialAngle, dialRate, dialStep, edgeDirection, edgeStep,
+  mod, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial, snapMinutes,
 } from './gesture';
-import type { PlusAction } from './gesture';
+import type { DialMode, PlusAction } from './gesture';
 import type { PlusVisual } from './navbar';
 
 export type GestureMode = 'idle' | 'pressing' | 'menu' | 'radial' | 'dial';
-export type DialState = { entry: number; ang: number; anchor: number; value: number; cancel: boolean; now: number; scrollDir: number };
+/** exact: minutos acumulados sin redondear; rate: minutos por grado vigentes; step: paso de redondeo. */
+export type DialState = { entry: number; ang: number; anchor: number; exact: number; rate: number; step: number; value: number; cancel: boolean; now: number; scrollDir: number; edgeSince: number };
 export type Point = { x: number; y: number };
 
 type Options = {
@@ -20,6 +21,8 @@ type Options = {
   onAction: (id: PlusAction) => void;
   onDialRelease: (minutes: number) => void;
   onGestureStart?: () => void;
+  /** Velocidad del dial; por defecto acelera con la distancia. */
+  dialMode?: DialMode;
 };
 
 const buzz = (ms: number) => {
@@ -31,7 +34,7 @@ const buzz = (ms: number) => {
 };
 
 /** Toque, mantener/arrastrar, dial de hora y cancelación sobre un único pointer capturado por el +. */
-export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, onDialRelease, onGestureStart }: Options) {
+export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, onDialRelease, onGestureStart, dialMode = 'accel' }: Options) {
   const [mode, setModeState] = useState<GestureMode>('idle');
   const [hot, setHotState] = useState<PlusAction | null>(null);
   const [dial, setDialState] = useState<DialState | null>(null);
@@ -47,6 +50,8 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
   const scrollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const live = useRef({ nowMin, onTap, onAction, onDialRelease, onGestureStart });
   live.current = { nowMin, onTap, onAction, onDialRelease, onGestureStart };
+  const modeOpt = useRef<DialMode>(dialMode);
+  modeOpt.current = dialMode;
 
   const setMode = (m: GestureMode) => { modeRef.current = m; setModeState(m); };
   const setHot = (h: PlusAction | null) => { hotRef.current = h; setHotState(h); };
@@ -99,7 +104,7 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
 
   /** Recalcula la hora y vibra en cada marca de 15 min (más fuerte en horas en punto). */
   const refreshValue = (st: DialState) => {
-    const value = dialMinutes(st.entry, st.anchor, st.ang);
+    const value = snapMinutes(st.exact, st.step);
     if (value !== st.value) {
       buzz(mod(value, 60) === 0 ? HAPTICS.hour : HAPTICS.step);
       st.value = value;
@@ -112,10 +117,13 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
     stopScroll();
     st.scrollDir = dir;
     if (dir) {
+      st.edgeSince = Date.now();
       scrollTimer.current = setInterval(() => {
         const cur = dialRef.current;
         if (!cur) return;
-        cur.anchor += STEP_MIN * dir;
+        const inc = edgeStep(modeOpt.current, Date.now() - cur.edgeSince);
+        cur.step = Math.max(cur.step, inc);
+        cur.exact += inc * dir;
         refreshValue(cur);
         publishDial(cur);
       }, AUTO_SCROLL_MS);
@@ -125,7 +133,8 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
   const enterDial = (ang: number) => {
     const now = live.current.nowMin();
     const anchor = anchorFor(now);
-    const st: DialState = { entry: ang, ang, anchor, value: anchor, cancel: false, now, scrollDir: 0 };
+    const rate = dialRate(modeOpt.current, 0);
+    const st: DialState = { entry: ang, ang, anchor, exact: anchor, rate, step: dialStep(modeOpt.current, rate), value: anchor, cancel: false, now, scrollDir: 0, edgeSince: 0 };
     setMode('dial');
     buzz(HAPTICS.dial);
     publishDial(st);
@@ -156,8 +165,14 @@ export function usePlusGesture({ containerRef, fabRef, nowMin, onTap, onAction, 
     const st = dialRef.current;
     const v = vector(e);
     if (!st || !v) return;
-    st.ang = dialAngle(v.vx, v.vy);
+    const ang = dialAngle(v.vx, v.vy);
     const cancel = shouldCancel(v.d);
+    if (!cancel) {
+      st.rate = dialRate(modeOpt.current, v.d);
+      st.step = dialStep(modeOpt.current, st.rate);
+      st.exact += -(ang - st.ang) * st.rate;
+    }
+    st.ang = ang;
     if (cancel !== st.cancel) {
       st.cancel = cancel;
       buzz(cancel ? HAPTICS.cancel : HAPTICS.option);

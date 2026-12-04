@@ -75,6 +75,41 @@ export const dialMinutes = (entry: number, anchor: number, ang: number) => ancho
 /** −1 retrocede (borde izquierdo), +1 avanza (borde derecho), 0 quieto. */
 export const edgeDirection = (ang: number) => (ang > 180 - EDGE_DEG ? -1 : ang < EDGE_DEG ? 1 : 0);
 
+/*
+ * Velocidad del dial (UDS-035). La hora se acumula con cada movimiento:
+ * minutos += −Δángulo · minutos por grado, y se redondea al paso vigente.
+ * m15: 1 min/°, paso 15 (UDS-034). m30: 2 min/°, paso 30.
+ * accel: alejar el dedo del + acelera de 1 a 4 min/° entre 140 y 260 px, con paso 15/30/60,
+ * y el autoavance en los bordes sube de 15 a 30 y 60 min por tick mientras se mantiene.
+ */
+export type DialMode = 'm15' | 'm30' | 'accel';
+export const DIAL_MODES: readonly [DialMode, string][] = [['m15', '15 min'], ['m30', '30 min'], ['accel', 'Acelera']];
+export const ACCEL_NEAR = 140;
+export const ACCEL_FAR = 260;
+export const ACCEL_MAX_RATE = 4;
+
+export function dialRate(mode: DialMode, distance: number) {
+  if (mode === 'm15') return 1;
+  if (mode === 'm30') return 2;
+  const t = Math.max(0, Math.min(1, (distance - ACCEL_NEAR) / (ACCEL_FAR - ACCEL_NEAR)));
+  return 1 + t * (ACCEL_MAX_RATE - 1);
+}
+
+export function dialStep(mode: DialMode, rate: number) {
+  if (mode === 'm15') return 15;
+  if (mode === 'm30') return 30;
+  return rate < 2 ? 15 : rate < 3.5 ? 30 : 60;
+}
+
+/** Minutos por tick de autoavance según cuánto lleva el dedo en el borde. */
+export function edgeStep(mode: DialMode, heldMs: number) {
+  if (mode === 'm15') return 15;
+  if (mode === 'm30') return 30;
+  return heldMs < 600 ? 15 : heldMs < 1500 ? 30 : 60;
+}
+
+export const snapMinutes = (exact: number, step: number) => Math.round(exact / step) * step;
+
 export const anchorFor = (nowMin: number) => Math.floor(nowMin / STEP_MIN) * STEP_MIN;
 
 /* Formato */

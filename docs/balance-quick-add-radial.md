@@ -32,6 +32,7 @@ opción. Peso es secundario. Se eliminaron el selector Menú/Mágico y la predic
 | Dial | Con «Otra hora» seleccionada y distancia mayor a 98 px (R − 14). Semicírculo r = 112, scrim 78 %. |
 | Hora del dial | `anchor = floor(ahora / 15) · 15`; `valor = anchor + round(−(ángulo − ángulo de entrada) / 15) · 15`. A la izquierda más temprano. Bajo el + el ángulo se pega al borde de su lado. |
 | Autoavance | Ángulo mayor a 166° o menor a 14°: ±15 min cada 170 ms. |
+| Velocidad (UDS-035) | Selector «Velocidad del dial» para comparar. **15 min**: 1 min/°, paso 15 (UDS-034). **30 min**: 2 min/°, paso 30. **Acelera** (por defecto): la hora se acumula con cada movimiento y los minutos por grado suben de 1 a 4 al alejar el dedo del + entre 140 y 260 px, con paso 15, 30 o 60 min (1–2, 2–3,5 y 3,5–4 min/°). En el borde, el autoavance sube de 15 a 30 min por tick a los 600 ms y a 60 min a los 1,5 s. La lectura muestra el paso vigente. |
 | Cancelar | Solo en el dial: a menos de 46 px del centro, + rojo y scrim rojizo; soltar no registra. En el radial, volver a la zona muerta solo quita la selección. |
 | Soltar | Radial: abre la hoja de la opción. Dial: abre la hoja de comida con esa hora. |
 

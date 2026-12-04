@@ -12,7 +12,7 @@ import { transitionPlusGesture, puckOffset, radialSelection } from '../src/mocku
 import { changeSelectedFoods, createDiaryState, movedBeyondHold, moveFoods, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
 import type { PlusGestureState } from '../src/mockups/BalanceDiaryGestures';
 import { mockupRegistry } from '../src/mockups/registry';
-import { AUTO_SCROLL_MS, DEAD_ZONE, DIAL_DISTANCE, HAPTICS, OPTS, R, anchorFor, dialAngle, dialMinutes, edgeDirection, isHold, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial } from '../src/mockups/balance-plus/gesture';
+import { ACCEL_FAR, ACCEL_NEAR, AUTO_SCROLL_MS, DEAD_ZONE, dialRate, dialStep, edgeStep, snapMinutes, DIAL_DISTANCE, HAPTICS, OPTS, R, anchorFor, dialAngle, dialMinutes, edgeDirection, isHold, movedBeyond, pickOption, releaseOutcome, shouldCancel, shouldOpenDial } from '../src/mockups/balance-plus/gesture';
 
 const start = () => transitionPlusGesture(null, { type: 'start', id: 7, x: 0, y: 0, time: 100 });
 const move = (s: PlusGestureState, x: number, y = 0, time = 200) => transitionPlusGesture(s, { type: 'move', x, y, time });
@@ -324,6 +324,27 @@ assert.equal(releaseOutcome('weight', 80), 'weight');
 assert.equal(releaseOutcome('time', 30), 'time');
 assert.equal(releaseOutcome(null, 42), 'menu');
 assert.equal(releaseOutcome(null, 42.001), null);
+// UDS-035: velocidad del dial.
+assert.equal(dialRate('m15', 300), 1);
+assert.equal(dialRate('m30', 0), 2);
+assert.equal(dialRate('accel', ACCEL_NEAR), 1);
+assert.equal(dialRate('accel', (ACCEL_NEAR + ACCEL_FAR) / 2), 2.5);
+assert.equal(dialRate('accel', ACCEL_FAR), 4);
+assert.equal(dialRate('accel', 999), 4);
+assert.deepEqual([1, 1.99, 2, 3.49, 3.5, 4].map((r) => dialStep('accel', r)), [15, 15, 30, 30, 60, 60]);
+assert.equal(dialStep('m15', 4), 15);
+assert.equal(dialStep('m30', 1), 30);
+assert.deepEqual([0, 599, 600, 1499, 1500].map((ms) => edgeStep('accel', ms)), [15, 15, 30, 30, 60]);
+assert.equal(edgeStep('m15', 5000), 15);
+assert.equal(edgeStep('m30', 0), 30);
+assert.equal(snapMinutes(607, 15), 600);
+assert.equal(snapMinutes(616, 30), 630);
+assert.equal(snapMinutes(629, 60), 600);
+// m15 acumulado por movimientos equivale a la fórmula de UDS-034.
+{
+  let exact = 600; let prev = 30;
+  for (const ang of [25, 12, 0, 40, 77, 120, 180, 95]) { exact += -(ang - prev) * dialRate('m15', 120); prev = ang; assert.equal(snapMinutes(exact, 15), dialMinutes(30, 600, ang)); }
+}
 assert.equal(shouldCancel(45.999), true);
 assert.equal(shouldCancel(46), false);
 assert.equal(DIAL_DISTANCE, R - 14);
