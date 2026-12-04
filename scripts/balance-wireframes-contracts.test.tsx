@@ -12,6 +12,7 @@ import { transitionPlusGesture, puckOffset, radialSelection } from '../src/mocku
 import { changeSelectedFoods, createDiaryState, movedBeyondHold, moveFoods, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
 import type { PlusGestureState } from '../src/mockups/BalanceDiaryGestures';
 import { mockupRegistry } from '../src/mockups/registry';
+import { AUTO_SCROLL_MS, DIAL_DISTANCE, HAPTICS, OPTS, R, anchorFor, dialAngle, dialMinutes, edgeDirection, isHold, movedBeyond, pickOption, predict, shouldCancel, shouldOpenDial } from '../src/mockups/balance-plus/gesture';
 
 const start = () => transitionPlusGesture(null, { type: 'start', id: 7, x: 0, y: 0, time: 100 });
 const move = (s: PlusGestureState, x: number, y = 0, time = 200) => transitionPlusGesture(s, { type: 'move', x, y, time });
@@ -308,4 +309,58 @@ assert.equal(movedBeyondHold({ x: 0, y: 0 }, 0, 10.01), true);
 const gestureMetadata = mockupRegistry.find(item => item.id === 'balance-diary-gestures')!;
 assert.equal(gestureMetadata.version, 'v1.7.0');
 assert.equal(gestureMetadata.updatedAt, '2026-12-01');
-console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, and UDS-026 SSR and metadata pass.');
+// UDS-034: botón + gestual portado literal de docs/balance-quick-add-radial/boton-gestual.html.
+assert.deepEqual(OPTS.map((o) => [o.id, o.ang]), [['now', 150], ['weight', 90], ['time', 30]]);
+assert.equal(pickOption(90, 42), null);
+assert.equal(pickOption(90, 42.001), 'weight');
+const pickCases: [number, string | null][] = [
+  [90, 'weight'], [150, 'now'], [30, 'time'], [119, 'weight'], [121, 'now'], [61, 'weight'], [59, 'time'],
+  [181.9, 'now'], [182, null], [-1.9, 'time'], [-2, null], [-178, null],
+];
+for (const [angle, expected] of pickCases) assert.equal(pickOption(angle, 60), expected, `pickOption(${angle}, 60)`);
+assert.equal(shouldCancel(45.999), true);
+assert.equal(shouldCancel(46), false);
+assert.equal(DIAL_DISTANCE, R - 14);
+assert.equal(shouldOpenDial('time', 98), false);
+assert.equal(shouldOpenDial('time', 98.001), true);
+assert.equal(shouldOpenDial('weight', 120), false);
+assert.equal(dialAngle(-1, -5), 180);
+assert.equal(dialAngle(1, -5), 0);
+assert.equal(dialAngle(0, 10), 90);
+assert.equal(dialMinutes(30, 600, 30), 600);
+assert.equal(dialMinutes(30, 600, 15), 615);
+assert.equal(dialMinutes(30, 600, 45), 585);
+assert.equal(dialMinutes(30, 600, 37), 600);
+assert.equal(edgeDirection(166.001), -1);
+assert.equal(edgeDirection(166), 0);
+assert.equal(edgeDirection(13.999), 1);
+assert.equal(edgeDirection(14), 0);
+assert.equal(AUTO_SCROLL_MS, 170);
+assert.equal(isHold(219, 0), false);
+assert.equal(isHold(220, 0), true);
+assert.equal(movedBeyond(10), false);
+assert.equal(movedBeyond(10.001), true);
+assert.deepEqual({ ...HAPTICS }, { radial: 10, option: 8, dial: 14, step: 5, hour: 12, cancel: 22 });
+assert.equal(anchorFor(13 * 60 + 44), 13 * 60 + 30);
+assert.equal(predict(8, false), 'weight');
+assert.equal(predict(8, true), 'now');
+assert.equal(predict(16, true), 'time');
+
+const navbarStudyHTML = route('/m/balance-navbar-study');
+for (const label of ['A · Actual', 'B · Prototipo', 'C · Adaptada']) assert.match(navbarStudyHTML, new RegExp(label));
+assert.equal((navbarStudyHTML.match(/class="bpx-tabbar"/g) ?? []).length, 2);
+assert.match(navbarStudyHTML, /class="bcr-tabbar"/);
+assert.match(navbarStudyHTML, /data-style="proto"/);
+assert.match(navbarStudyHTML, /data-style="balance"/);
+const quickAddHTML = route('/m/balance-quick-add-radial');
+assert.match(quickAddHTML, /Registros/);
+assert.match(quickAddHTML, /aria-label="Agregar registro"/);
+assert.match(quickAddHTML, /Mantén presionado y desliza/);
+for (const id of ['balance-navbar-study', 'balance-quick-add-radial']) {
+  const item = mockupRegistry.find((m) => m.id === id)!;
+  assert.ok(item, id);
+  assert.equal(item.version, 'v1.0.0');
+  assert.equal(item.updatedAt, '2026-12-01');
+}
+
+console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, and UDS-034 plus-gesture boundaries and SSR pass.');

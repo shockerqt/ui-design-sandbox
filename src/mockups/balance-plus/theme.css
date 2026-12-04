@@ -1,0 +1,96 @@
+/*
+ * Tokens del botón + de Balance (UDS-034).
+ * data-style="proto"   → valores exactos de docs/balance-quick-add-radial/DESIGN.md.
+ * data-style="balance" → los mismos nombres con los valores UDS-018 de BalanceCleanRedesign.css.
+ * data-actions         → paleta de las tres acciones, independiente del estilo.
+ * Todo componente de balance-plus lee solo --x-*.
+ */
+.bpx {
+  --x-app: #FFFFFF;
+  --x-bar: #FFFFFF;
+  --x-ink: #16181D;
+  --x-muted: #6B7280;
+  --x-card: #F5F6F8;
+  --x-line: #ECEEF1;
+  --x-fab: #000000;
+  --x-fab-ink: #FFFFFF;
+  --x-cancel: #E5484D;
+  --x-focus: #5B6CFF;
+  --x-font: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --x-font-display: var(--x-font);
+  --x-title-weight: 800;
+  /* Macros UDS-018 (se usan en la paleta "macros" de ambos estilos) */
+  --x-protein: #2F5BEA;
+  --x-carbs: #B97A00;
+  --x-fat: #C2336B;
+  color-scheme: light;
+}
+
+.bpx[data-theme='dark'] {
+  --x-app: #15171B;
+  --x-bar: #15171B;
+  --x-ink: #F1F2F4;
+  --x-muted: #9AA1AC;
+  --x-card: #1D2025;
+  --x-line: #25282E;
+  --x-fab: #FFFFFF;
+  --x-fab-ink: #000000;
+  --x-protein: #7DA0FF;
+  --x-carbs: #E3AC3A;
+  --x-fat: #F27AA6;
+  color-scheme: dark;
+}
+
+.bpx[data-style='balance'] {
+  --x-app: #F7F7F5;        /* --b-ground */
+  --x-bar: #FFFFFF;        /* --b-surface */
+  --x-ink: #16181D;        /* --b-ink */
+  --x-muted: #5A606B;      /* --b-ink-2 */
+  --x-card: #ECEDE9;       /* --b-track */
+  --x-line: #E4E5E1;       /* --b-line */
+  --x-fab: #16181D;        /* --b-ink */
+  --x-fab-ink: #FFFFFF;    /* --b-on-ink */
+  --x-focus: #2F5BEA;      /* --b-focus */
+  --x-font: 'Inter', system-ui, sans-serif;
+  --x-font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+  --x-title-weight: 700;
+}
+
+.bpx[data-style='balance'][data-theme='dark'] {
+  --x-app: #101113;
+  --x-bar: #1A1C20;
+  --x-ink: #ECEDEA;
+  --x-muted: #A3A8B1;
+  --x-card: #2A2D33;
+  --x-line: #2A2D33;
+  --x-fab: #ECEDEA;
+  --x-fab-ink: #101113;
+  --x-focus: #8FB0FF;
+}
+
+/* Paletas de acción. --x-on-action es el contenido sobre el color lleno. */
+.bpx, .bpx[data-actions='own'] {
+  --x-weight: #5B6CFF;
+  --x-now: #E8971A;
+  --x-time: #17A673;
+  --x-on-action: #FFFFFF;
+}
+.bpx[data-actions='macros'] {
+  --x-weight: var(--x-protein);
+  --x-now: var(--x-carbs);
+  --x-time: var(--x-fat);
+  --x-on-action: var(--x-app);
+}
+.bpx[data-actions='neutral'] {
+  --x-weight: var(--x-ink);
+  --x-now: var(--x-ink);
+  --x-time: var(--x-ink);
+  --x-on-action: var(--x-app);
+}
+
+.bpx *, .bpx *::before, .bpx *::after { box-sizing: border-box; }
+.bpx-layer { display: contents; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bpx *, .bpx *::before, .bpx *::after { animation: none !important; transition-duration: 0.01ms !important; }
+}

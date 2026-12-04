@@ -20,8 +20,30 @@ import { BalanceDiaryGestures } from './BalanceDiaryGestures';
 import { ZachControlPanel } from './ZachControlPanel';
 import { ZachLiveMap } from './ZachLiveMap';
 import { ZachCompactPanel } from './ZachCompactPanel';
+import { BalanceNavbarStudy } from './BalanceNavbarStudy';
+import { BalanceQuickAddRadial } from './BalanceQuickAddRadial';
 
 export const mockupRegistry: MockupItem[] = [
+  {
+    id: 'balance-navbar-study',
+    title: 'Balance · Estudio de navbar (actual, prototipo, adaptada)',
+    category: 'Dashboards',
+    description: 'Tres teléfonos con el mismo Diario, Resumen y Agregar de UDS-018: la barra actual, la navbar exacta del prototipo del botón + y su versión con tokens de Balance. Tema, etiquetas y colores de acción conmutables.',
+    tags: ['Balance', 'mobile', 'navbar', 'tab bar', 'comparación', 'tokens', 'dark mode'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-01',
+    component: BalanceNavbarStudy
+  },
+  {
+    id: 'balance-quick-add-radial',
+    title: 'Balance · Botón + gestual',
+    category: 'Dashboards',
+    description: 'Botón + del prototipo de Fabián: toque abre menú radial, mantener o arrastrar registra peso o comida, y "otra hora" abre un dial de 15 min con autoavance. Modo Mágico, hojas Base UI Dialog y estilos B/C.',
+    tags: ['Balance', 'mobile', 'gesture', 'radial', 'dial', 'haptics', 'Base UI', 'Dialog'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-01',
+    component: BalanceQuickAddRadial
+  },
   {
     id: 'balance-web',
     title: 'Balance Web · Análisis y Diario (Rediseño limpio)',
