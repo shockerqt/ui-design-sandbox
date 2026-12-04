@@ -171,3 +171,4 @@
 .bps-round:focus-visible { border-radius: 50%; }
 .bps-day:focus-visible, .bps-primary:focus-visible { border-radius: 16px; }
 .bps-seg > button:focus-visible, .bps-pill:focus-visible { border-radius: 999px; }
+.bps .bpx-opt:focus-visible { border-radius: 50%; }

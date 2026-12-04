@@ -109,10 +109,11 @@
 @keyframes bpx-tick { 50% { transform: scale(1.05); } }
 
 /*
- * index.css define :focus-visible { border-radius: 2px } para el shell; sin esto el + y las opciones
- * se vuelven cuadrados al recibir foco (pasaba también en UDS-034).
+ * index.css define :focus-visible { border-radius: 2px } para el shell, y con foco el + y las opciones se
+ * vuelven cuadrados. Aquí se corrige solo para las formas de UDS-036; B, C y /m/balance-quick-add-radial
+ * conservan su comportamiento (corrección general pendiente aparte).
  */
-.bpx-fab:focus-visible, .bpx-opt:focus-visible { border-radius: 50%; }
+.bpx-fab.is-float:focus-visible { border-radius: 50%; }
 .bpx-fab.is-inline:focus-visible, .bpx-fab.is-docked:focus-visible { border-radius: 18px; }
 /* E: con el menú o el dial abiertos el halo ya no recorta nada y se vería como un anillo sobre el scrim. */
 .bpx-fab.is-float.is-x { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22); }

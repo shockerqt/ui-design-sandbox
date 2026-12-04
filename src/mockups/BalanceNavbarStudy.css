@@ -24,3 +24,5 @@
 
 /* UDS-036 · E: el + sobresale 12 px sobre la barra; el contenido deja ese aire al final. */
 .bns-board[data-variant='E'] .bns-scroll { padding-bottom: 28px; }
+/* Opciones del radial de D y E: forma circular con foco (ver navbar.css, :focus-visible del shell). */
+.bns-board:is([data-variant='D'], [data-variant='E']) .bpx-opt:focus-visible { border-radius: 50%; }
