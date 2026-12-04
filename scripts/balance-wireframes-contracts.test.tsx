@@ -12,6 +12,7 @@ import { transitionPlusGesture, puckOffset, radialSelection } from '../src/mocku
 import { changeSelectedFoods, createDiaryState, movedBeyondHold, moveFoods, pasteFoods, selectedFoods, toggleFoods } from '../src/mockups/BalanceDiaryClipboard';
 import type { PlusGestureState } from '../src/mockups/BalanceDiaryGestures';
 import { mockupRegistry } from '../src/mockups/registry';
+import { DAY_MAX, OPTS_V2, absoluteAngle, absoluteMinutes, applyMagnet, boundOf, displayValue, edgeStep, magnetsFrom, pickOptionV2, ringOf, snapValue, turn } from '../src/mockups/balance-plus/dial2';
 import { AUTO_SCROLL_MS, DIAL_DISTANCE, HAPTICS, OPTS, R, anchorFor, dialAngle, dialMinutes, edgeDirection, isHold, movedBeyond, pickOption, predict, shouldCancel, shouldOpenDial } from '../src/mockups/balance-plus/gesture';
 
 const start = () => transitionPlusGesture(null, { type: 'start', id: 7, x: 0, y: 0, time: 100 });
@@ -381,4 +382,45 @@ assert.equal((protoStyleHTML.match(/data-shape="float"/g) ?? []).length, 4);
 assert.equal((protoStyleHTML.match(/class="bpx-fab is-float"/g) ?? []).length, 4);
 for (const text of ['Comidas', 'Resumen', 'Agregar', 'Macros promedio']) assert.match(protoStyleHTML, new RegExp(text));
 
-console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, UDS-034 plus-gesture boundaries and SSR, and UDS-036 navbar D/E and prototype-style SSR pass.');
+// UDS-037 · gesto v2: abanico de dos opciones, dial acotado al día, anillos, imanes y avance que acelera.
+assert.deepEqual(OPTS_V2.map((o) => [o.id, o.ang]), [['weight', 90], ['time', 30]]);
+assert.equal(pickOptionV2(150, 100), null);
+assert.equal(pickOptionV2(90, 100), 'weight');
+assert.equal(pickOptionV2(30, 100), 'time');
+assert.equal(pickOptionV2(90, 42), null);
+assert.equal(DAY_MAX, 23 * 60 + 45);
+assert.equal(ringOf(160, 'fine'), 'coarse');
+assert.equal(ringOf(140, 'coarse'), 'coarse');
+assert.equal(ringOf(136, 'coarse'), 'fine');
+assert.equal(turn(600, -15, 'fine'), 615);
+assert.equal(turn(600, 15, 'coarse'), 540);
+assert.equal(turn(10, 30, 'fine'), 0);
+assert.equal(turn(1420, -30, 'coarse'), DAY_MAX);
+assert.equal(snapValue(607, 'fine', 0), 600);
+assert.equal(snapValue(8 * 60 + 15 + 50, 'coarse', 8 * 60 + 15), 9 * 60 + 15);
+assert.equal(snapValue(1440, 'coarse', 23 * 60 + 15), 23 * 60 + 15);
+assert.equal(absoluteMinutes(180), 0);
+assert.equal(absoluteMinutes(0), DAY_MAX);
+assert.equal(absoluteMinutes(90), 12 * 60);
+assert.ok(Math.abs(absoluteAngle(absoluteMinutes(45)) - 45) < 1);
+// Absoluto no arrastra los minutos de la base: desde 08:15, 180°/90°/0° dan 00:00/12:00/23:45.
+for (const [ang, want] of [[180, 0], [90, 12 * 60], [0, DAY_MAX]]) assert.equal(displayValue(absoluteMinutes(ang), 'coarse', 8 * 60 + 15, 'absolute'), want);
+// Anillos sí los conserva: desde 08:15, girar −15° en el exterior da 09:15.
+assert.equal(displayValue(turn(8 * 60 + 15, -15, 'coarse'), 'coarse', 8 * 60 + 15, 'rings'), 9 * 60 + 15);
+assert.equal(applyMagnet(13 * 60 + 20, 13 * 60 + 15, [13 * 60 + 30]), 13 * 60 + 30);
+assert.equal(applyMagnet(13 * 60 + 10, 13 * 60 + 15, [13 * 60 + 30]), 13 * 60 + 15);
+assert.deepEqual([edgeStep(0, 'fine'), edgeStep(999, 'fine'), edgeStep(1000, 'fine'), edgeStep(2000, 'fine'), edgeStep(0, 'coarse')], [15, 15, 30, 60, 60]);
+assert.deepEqual([boundOf(0), boundOf(600), boundOf(DAY_MAX)], [-1, 0, 1]);
+assert.deepEqual(magnetsFrom([780, 480], [480, 810]), [480, 780, 810]);
+assert.deepEqual(magnetsFrom([16 * 60 + 4, 1439], []), [16 * 60, DAY_MAX]);
+const quickAddV2HTML = route('/m/balance-quick-add-v2');
+assert.match(quickAddV2HTML, /Anillos/);
+assert.match(quickAddV2HTML, /Absoluto/);
+assert.equal((quickAddV2HTML.match(/class="bpx-fab is-float"/g) ?? []).length, 2);
+assert.match(quickAddV2HTML, /aria-label="Registrar comida ahora/);
+assert.equal((quickAddV2HTML.match(/data-action="now"/g) ?? []).length, 0);
+const quickAddV2Item = mockupRegistry.find((m) => m.id === 'balance-quick-add-v2')!;
+assert.ok(quickAddV2Item);
+assert.equal(quickAddV2Item.version, 'v1.0.0');
+
+console.log('Balance wireframe contracts: existing food/route checks, UDS-025 gesture boundaries, cancellation, puck, radial hysteresis/scaling, UDS-026 SSR and metadata, UDS-034 plus-gesture boundaries and SSR, UDS-036 navbar D/E and prototype-style SSR, and UDS-037 v2 dial bounds, rings, magnets and SSR pass.');
