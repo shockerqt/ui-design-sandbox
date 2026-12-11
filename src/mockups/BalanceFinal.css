@@ -1,0 +1,471 @@
+/*
+ * UDS-038 · Balance Versión Final (Móvil + Web).
+ * Reutiliza --x-* (balance-plus/theme.css, data-style="proto"), bps-* (BalancePrototypeStyle.css)
+ * y v2-* (BalanceQuickAddV2.css). Aquí viven el layout consolidado y las vistas Web en la misma estética.
+ */
+
+.bf-root {
+  min-height: calc(100vh - 48px);
+  background: #E7EAEE;
+  font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #16181D;
+}
+.bf-root *, .bf-root *::before, .bf-root *::after { box-sizing: border-box; }
+.bf-root button { font-family: inherit; cursor: pointer; }
+
+.bf-toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+}
+
+.bf-stage {
+  padding: 28px 28px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+.bf-section {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bf-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 18px;
+}
+.bf-section-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--x-muted);
+}
+.bf-section-head p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--x-muted);
+}
+
+/* Mobile showcase */
+.bf-mobile-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 36px;
+}
+
+.bf-spec-card {
+  width: 340px;
+  max-width: 100%;
+  background: var(--x-app);
+  color: var(--x-ink);
+  border-radius: 24px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+}
+.bpx[data-theme='dark'] .bf-spec-card {
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+.bf-spec-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.bf-spec-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bf-spec-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--x-card);
+  color: var(--x-ink);
+}
+.bf-spec-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.bf-spec-list dt {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.bf-spec-list dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--x-muted);
+}
+
+/* Mobile weight deltas strip */
+.bf-delta-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bf-delta-pill {
+  background: var(--x-app);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bf-delta-pill span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--x-muted);
+}
+.bf-delta-pill strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Desktop Web shell */
+.bf-web-frame {
+  width: 100%;
+  background: var(--x-app);
+  color: var(--x-ink);
+  border-radius: 24px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  min-height: 680px;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.14);
+}
+.bpx[data-theme='dark'] .bf-web-frame {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.bf-web-nav {
+  background: var(--x-app);
+  border-right: 1px solid var(--x-line);
+  padding: 24px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.bf-web-brand {
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bf-web-brand strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bf-web-sync {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--x-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bf-web-sync i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #17A673;
+  display: inline-block;
+}
+.bf-web-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bf-web-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--x-muted);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.bf-web-link:hover {
+  color: var(--x-ink);
+  background: var(--x-card);
+}
+.bf-web-link[aria-current='page'] {
+  background: var(--x-card);
+  color: var(--x-ink);
+  font-weight: 700;
+}
+.bf-web-nav-foot {
+  margin-top: auto;
+  padding: 12px 10px 0;
+  border-top: 1px solid var(--x-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bf-web-nav-foot strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.bf-web-nav-foot span {
+  font-size: 12px;
+  color: var(--x-muted);
+}
+
+.bf-web-main {
+  padding: 28px 32px 32px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bf-web-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+.bf-web-head h3 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+/* Web Diary + Registrar 2-column */
+.bf-web-diary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
+  gap: 24px;
+  align-items: start;
+}
+.bf-web-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bf-web-log-panel {
+  background: var(--x-card);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bf-web-log-panel .bps-field {
+  background: var(--x-app);
+}
+.bf-web-log-panel .bps-seg.is-chips > button {
+  background: var(--x-app);
+  font-size: 13px;
+  padding: 7px 12px;
+}
+.bf-web-log-panel .bps-seg.is-chips > button[data-active] {
+  background: var(--x-fab);
+  color: var(--x-fab-ink);
+}
+.bf-web-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.bf-web-panel-head b {
+  font-size: 16px;
+  font-weight: 800;
+}
+.bf-web-panel-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--x-line);
+}
+.bf-web-panel-foot .bps-primary {
+  padding: 11px 20px;
+  font-size: 14.5px;
+  border-radius: 14px;
+}
+
+/* Multi-select bar in web diary */
+.bf-sel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--x-fab);
+  color: var(--x-fab-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.bf-sel-actions {
+  display: flex;
+  gap: 6px;
+}
+.bf-sel-btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 11px;
+  background: color-mix(in srgb, var(--x-fab-ink) 16%, transparent);
+  color: var(--x-fab-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.bf-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--x-line);
+  background: transparent;
+  color: var(--x-fab-ink);
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.bf-check[aria-pressed='true'] {
+  background: var(--x-fab);
+  border-color: var(--x-fab);
+}
+
+/* Web Summary (UDS-033 insights in prototype aesthetic) */
+.bf-verdict {
+  background: var(--x-card);
+  border-radius: 18px;
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+}
+.bf-verdict strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.bf-verdict span {
+  font-size: 13.5px;
+  color: var(--x-muted);
+}
+.bf-web-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.bf-web-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* Web Library */
+.bf-lib-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+.bf-lib-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--x-line);
+  background: transparent;
+  color: var(--x-ink);
+  text-align: left;
+  border-radius: 10px;
+}
+.bf-lib-row:hover,
+.bf-lib-row[aria-current='true'] {
+  background: var(--x-card);
+}
+.bf-lib-macros {
+  display: flex;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Web Settings */
+.bf-settings-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.bf-setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--x-line);
+}
+.bf-setting-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+@media (max-width: 960px) {
+  .bf-web-frame {
+    grid-template-columns: 1fr;
+  }
+  .bf-web-nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--x-line);
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .bf-web-links {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .bf-web-nav-foot {
+    display: none;
+  }
+  .bf-web-diary-grid,
+  .bf-web-charts,
+  .bf-lib-grid,
+  .bf-settings-list {
+    grid-template-columns: 1fr;
+  }
+  .bf-web-kpis {
+    grid-template-columns: 1fr;
+  }
+}

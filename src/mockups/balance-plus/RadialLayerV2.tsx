@@ -21,9 +21,9 @@ const arc = (c: Point, r: number, a0: number, a1: number) => {
 };
 const inArc = (a: number) => a >= 0 && a <= 180;
 
-type Props = { mode: V2Mode; hot: V2Action | null; dial: V2Dial | null; center: Point; dialMode: DialMode; magnets: readonly number[]; onPick: (id: V2Action) => void; onDismiss: () => void };
+type Props = { mode: V2Mode; hot: V2Action | null; dial: V2Dial | null; center: Point; dialMode: DialMode; magnets: readonly number[]; dayLabel?: string; onPick: (id: V2Action) => void; onDismiss: () => void };
 
-export function RadialLayerV2({ mode, hot, dial, center, dialMode, magnets, onPick, onDismiss }: Props) {
+export function RadialLayerV2({ mode, hot, dial, center, dialMode, magnets, dayLabel, onPick, onDismiss }: Props) {
   const open = mode === 'menu' || mode === 'radial' || mode === 'dial';
   const firstRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -50,7 +50,7 @@ export function RadialLayerV2({ mode, hot, dial, center, dialMode, magnets, onPi
           </button>
         );
       })}
-      {mode === 'dial' && dial && <ReadoutV2 dial={dial} c={center} dialMode={dialMode} />}
+      {mode === 'dial' && dial && <ReadoutV2 dial={dial} c={center} dialMode={dialMode} dayLabel={dayLabel} />}
     </div>
   );
 }
@@ -136,7 +136,7 @@ function DialV2({ dial: d, c, dialMode, magnets }: { dial: V2Dial; c: Point; dia
   );
 }
 
-function ReadoutV2({ dial: d, c, dialMode }: { dial: V2Dial; c: Point; dialMode: DialMode }) {
+function ReadoutV2({ dial: d, c, dialMode, dayLabel }: { dial: V2Dial; c: Point; dialMode: DialMode; dayLabel?: string }) {
   const hint = d.cancel
     ? 'Suelta para cancelar'
     : d.bound < 0 ? 'Inicio del día'
@@ -144,10 +144,11 @@ function ReadoutV2({ dial: d, c, dialMode }: { dial: V2Dial; c: Point; dialMode:
     : d.magnet !== null ? 'Hora frecuente · el dial se pega aquí'
     : d.ring === 'fine' ? (dialMode === 'absolute' ? 'Aleja el dedo para elegir la hora del día' : 'Aleja el dedo para saltar de a 1 h')
     : 'Vuelve al anillo interior para afinar';
+  const rel = relativeLabel(d.value, d.now);
   return (
     <div className="bpx-readout" aria-live="polite" style={{ top: Math.max(16, c.y - R_COARSE - 172) }}>
       <span key={d.value} className="bpx-readout-t">{fmtTime(d.value)}</span>
-      <span className="bpx-readout-r">{relativeLabel(d.value, d.now)}</span>
+      <span className="bpx-readout-r">{dayLabel ? `${dayLabel} · ${rel}` : rel}</span>
       <span className="bpx-readout-a">{hint}</span>
     </div>
   );
