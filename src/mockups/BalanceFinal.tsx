@@ -533,6 +533,7 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
 
   const meals = logs[day] ?? [];
   const t = totals(meals);
+  const left = GOAL.kcal - t.kcal;
   const labelForDay = dayTitle(day);
 
   const toggleSel = (key: string) => {
