@@ -194,7 +194,6 @@ function MobilePrototype() {
 
   const meals = logs[day] ?? [];
   const t = totals(meals);
-  const left = GOAL.kcal - t.kcal;
   const labelForDay = dayTitle(day);
   const magnets = magnetsFrom(meals.map((m) => parseHour(m.hour)), HABITUAL);
 
@@ -281,33 +280,30 @@ function MobilePrototype() {
                 </nav>
 
                 <section aria-label="Resumen del día" className="bf-diary-summary-bar">
-                  <div className="bf-sb-kcal-row">
-                    <span className="bf-sb-kcal">
-                      <strong>{fmt(t.kcal)}</strong>
-                      <small> / {fmt(GOAL.kcal)} kcal</small>
-                    </span>
-                    <span className="bf-sb-left">
-                      {left >= 0 ? `quedan ${fmt(left)}` : `+${fmt(Math.abs(left))} sobre meta`}
-                    </span>
-                  </div>
-                  <div aria-hidden="true" className="bf-sm-bar is-kcal">
-                    <span style={{ width: pct(t.kcal, GOAL.kcal), background: 'var(--x-ink)' }} />
-                  </div>
-                  <div className="bf-sb-macros">
+                  <div className="bf-sm-grid">
+                    <div className="bf-sm-cell is-kcal">
+                      <span className="bf-sm-val">
+                        <strong>{fmt(t.kcal)}</strong>
+                        <small>/{fmt(GOAL.kcal)}</small>
+                      </span>
+                      <span aria-hidden="true" className="bf-sm-bar">
+                        <span style={{ width: pct(t.kcal, GOAL.kcal), background: 'var(--x-ink)' }} />
+                      </span>
+                    </div>
                     <div className="bf-sm-cell">
-                      <span className="bf-sm-val"><b>P</b> {t.p}<small>/{GOAL.p}g</small></span>
+                      <span className="bf-sm-val"><b>P</b> {t.p}g</span>
                       <span aria-hidden="true" className="bf-sm-bar">
                         <span style={{ width: pct(t.p, GOAL.p), background: 'var(--x-protein)' }} />
                       </span>
                     </div>
                     <div className="bf-sm-cell">
-                      <span className="bf-sm-val"><b>C</b> {t.c}<small>/{GOAL.c}g</small></span>
+                      <span className="bf-sm-val"><b>C</b> {t.c}g</span>
                       <span aria-hidden="true" className="bf-sm-bar">
                         <span style={{ width: pct(t.c, GOAL.c), background: 'var(--x-carbs)' }} />
                       </span>
                     </div>
                     <div className="bf-sm-cell">
-                      <span className="bf-sm-val"><b>G</b> {t.f}<small>/{GOAL.f}g</small></span>
+                      <span className="bf-sm-val"><b>G</b> {t.f}g</span>
                       <span aria-hidden="true" className="bf-sm-bar">
                         <span style={{ width: pct(t.f, GOAL.f), background: 'var(--x-fat)' }} />
                       </span>
@@ -537,7 +533,6 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
 
   const meals = logs[day] ?? [];
   const t = totals(meals);
-  const left = GOAL.kcal - t.kcal;
   const labelForDay = dayTitle(day);
 
   const toggleSel = (key: string) => {
