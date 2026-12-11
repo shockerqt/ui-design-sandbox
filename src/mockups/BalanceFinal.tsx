@@ -140,14 +140,27 @@ function mergeMeals(meals: Meal[], hour: string, foods: Food[]): Meal[] {
 /* Mobile Final Prototype (Estética UDS-036 + Navbar E + Botón + v2 Anillos)  */
 /* -------------------------------------------------------------------------- */
 
+const INITIAL_LOGS: Record<number, Meal[]> = {
+  ...LOGS,
+  [TODAY]: [
+    { hour: '08:00', foods: [F.avena, F.platano] },
+    { hour: '10:30', foods: [F.yogur] },
+    { hour: '13:00', foods: [F.pollo, F.ensalada] },
+    { hour: '17:00', foods: [F.marraqueta] },
+    { hour: '20:30', foods: [F.cazuela, F.ensalada] },
+  ],
+};
+
 function MobilePrototype() {
   const phoneRef = useRef<HTMLDivElement>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
+  const diaryScrollRef = useRef<HTMLDivElement>(null);
 
   const [screen, setScreen] = useState<MobileScreen>('diary');
   const [day, setDay] = useState(TODAY);
-  const [logs, setLogs] = useState<Record<number, Meal[]>>(LOGS);
+  const [logs, setLogs] = useState<Record<number, Meal[]>>(INITIAL_LOGS);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [targetHour, setTargetHour] = useState(() => fmtTime(nowMin()));
   const [source, setSource] = useState('recent');
   const [query, setQuery] = useState('');
@@ -164,9 +177,23 @@ function MobilePrototype() {
   };
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
+  const syncDiaryScroll = () => {
+    const scroller = diaryScrollRef.current;
+    if (!scroller || screen !== 'diary') {
+      setIsScrolled(false);
+      return;
+    }
+    setIsScrolled(scroller.scrollTop > 2);
+  };
+
+  useEffect(() => {
+    const scroller = diaryScrollRef.current;
+    if (scroller) scroller.scrollTop = 0;
+    setIsScrolled(false);
+  }, [day, screen]);
+
   const meals = logs[day] ?? [];
   const t = totals(meals);
-  const left = GOAL.kcal - t.kcal;
   const labelForDay = dayTitle(day);
   const magnets = magnetsFrom(meals.map((m) => parseHour(m.hour)), HABITUAL);
 
@@ -220,9 +247,9 @@ function MobilePrototype() {
       <div className="bps-board">
         <div className="bps-board-label">Balance Móvil · Interactúa con el diario y el botón +</div>
         <div ref={phoneRef} className="bps-phone" data-bar="E">
-          <div className="bps-scroll">
-            {screen === 'diary' && (
-              <div className="bps-screen">
+          {screen === 'diary' ? (
+            <>
+              <div className={`bf-diary-chrome${isScrolled ? ' is-scrolled' : ''}`}>
                 <header className="bps-top">
                   <div>
                     <p className="bps-date">{cap(WEEKDAY_NAMES[day - 9])}, {day} de noviembre</p>
@@ -251,42 +278,66 @@ function MobilePrototype() {
                     );
                   })}
                 </nav>
-                <section aria-label="Resumen del día" className="bps-card bps-today">
-                  <div className="bps-kcal-row">
-                    <div>
-                      <span className="bps-big">{fmt(t.kcal)}</span>
-                      <span className="bps-k">de {fmt(GOAL.kcal)} kcal</span>
+
+                <section aria-label="Resumen del día" className="bf-diary-summary-bar">
+                  <div className="bf-sm-grid">
+                    <div className="bf-sm-cell is-kcal">
+                      <span className="bf-sm-val">
+                        <strong>{fmt(t.kcal)}</strong>
+                        <small>/{fmt(GOAL.kcal)}</small>
+                      </span>
+                      <span aria-hidden="true" className="bf-sm-bar">
+                        <span style={{ width: pct(t.kcal, GOAL.kcal), background: 'var(--x-ink)' }} />
+                      </span>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span className="bps-mid">{fmt(Math.abs(left))}</span>
-                      <span className="bps-k">{left >= 0 ? 'te quedan' : 'sobre la meta'}</span>
+                    <div className="bf-sm-cell">
+                      <span className="bf-sm-val"><b>P</b> {t.p}g</span>
+                      <span aria-hidden="true" className="bf-sm-bar">
+                        <span style={{ width: pct(t.p, GOAL.p), background: 'var(--x-protein)' }} />
+                      </span>
+                    </div>
+                    <div className="bf-sm-cell">
+                      <span className="bf-sm-val"><b>C</b> {t.c}g</span>
+                      <span aria-hidden="true" className="bf-sm-bar">
+                        <span style={{ width: pct(t.c, GOAL.c), background: 'var(--x-carbs)' }} />
+                      </span>
+                    </div>
+                    <div className="bf-sm-cell">
+                      <span className="bf-sm-val"><b>G</b> {t.f}g</span>
+                      <span aria-hidden="true" className="bf-sm-bar">
+                        <span style={{ width: pct(t.f, GOAL.f), background: 'var(--x-fat)' }} />
+                      </span>
                     </div>
                   </div>
-                  <Meter value={t.kcal} max={GOAL.kcal} thick />
-                  <Macros t={t} />
                 </section>
-                <h3 className="bps-h3">Comidas</h3>
-                {meals.length === 0 ? (
-                  <p className="bps-empty">{day > TODAY ? 'Este día todavía no llega.' : 'Sin registros este día. Toca + para registrar ahora o mantén para otra hora.'}</p>
-                ) : (
-                  meals.map((m) => (
-                    <section key={m.hour} aria-label={`Comidas de las ${m.hour}`} className="bps-group">
-                      <div className="bps-group-h"><b>{m.hour}</b><span>{fmt(totals([m]).kcal)} kcal</span></div>
-                      <ul className="bps-log">
-                        {m.foods.map((f, idx) => (
-                          <li key={`${f.name}-${idx}`}>
-                            <span className="bps-li-main"><b>{f.name}</b><span>{f.portion}</span></span>
-                            <span className="bps-li-v">{f.kcal}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))
-                )}
               </div>
-            )}
 
-            {screen === 'summary' && (
+              <div ref={diaryScrollRef} className="bps-scroll" onScroll={syncDiaryScroll}>
+                <div className="bf-diary-body">
+                  <h3 className="bps-h3" style={{ marginTop: 6 }}>Comidas</h3>
+                  {meals.length === 0 ? (
+                    <p className="bps-empty">{day > TODAY ? 'Este día todavía no llega.' : 'Sin registros este día. Toca + para registrar ahora o mantén para otra hora.'}</p>
+                  ) : (
+                    meals.map((m) => (
+                      <section key={m.hour} aria-label={`Comidas de las ${m.hour}`} className="bps-group">
+                        <div className="bps-group-h"><b>{m.hour}</b><span>{fmt(totals([m]).kcal)} kcal</span></div>
+                        <ul className="bps-log">
+                          {m.foods.map((f, idx) => (
+                            <li key={`${f.name}-${idx}`}>
+                              <span className="bps-li-main"><b>{f.name}</b><span>{f.portion}</span></span>
+                              <span className="bps-li-v">{f.kcal}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ))
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div ref={diaryScrollRef} className="bps-scroll">
+              {screen === 'summary' && (
               <div className="bps-screen">
                 <header className="bps-top">
                   <div>
@@ -368,7 +419,8 @@ function MobilePrototype() {
                 </ul>
               </div>
             )}
-          </div>
+            </div>
+          )}
 
           {screen === 'add' ? (
             <footer className="bps-foot">
@@ -455,6 +507,7 @@ function MobilePrototype() {
           <div><dt>Mantener y deslizar ↑</dt><dd>Registra peso en el día seleccionado.</dd></div>
           <div><dt>Mantener y deslizar ↗</dt><dd>Dial de 2 anillos acotado al día: interior 15 min con imanes; exterior ±1 h conservando minutos. La lectura central muestra el día activo ({labelForDay}).</dd></div>
           <div><dt>Volver al +</dt><dd>Cancela el gesto sin registrar.</dd></div>
+          <div><dt>Scroll del diario</dt><dd>Cabecera, calendario semanal y barra compacta de calorías + P · C · G fijos arriba; solo las comidas hacen scroll debajo, sin tarjeta gigante ni parpadeo.</dd></div>
         </dl>
       </aside>
     </div>

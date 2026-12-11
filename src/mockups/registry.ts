@@ -31,10 +31,10 @@ export const mockupRegistry: MockupItem[] = [
     id: 'balance-final',
     title: 'Balance · Versión final (Móvil + Web)',
     category: 'Dashboards',
-    description: 'Versión final consolidada de Balance para móvil y web: estética del prototipo (Figtree, fondo liso, tarjetas sin borde, acciones neutras, macros UDS-018), navbar E flotante, botón + v2 en modo Anillos con fecha en lectura central, y web mobile-parity con veredicto y deltas 3d/7d/30d.',
-    tags: ['Balance', 'final', 'handoff', 'mobile', 'web', 'Figtree', 'navbar-E', 'quick-add-v2', 'rings'],
-    version: 'v1.0.0',
-    updatedAt: '2026-12-07',
+    description: 'Versión final consolidada de Balance para móvil y web: estética del prototipo (Figtree, fondo liso, tarjetas sin borde, acciones neutras, macros UDS-018), cabecera/calendario sticky con barra compacta de calorías y macros al bajar del resumen, navbar E flotante, botón + v2 en modo Anillos, y web mobile-parity con veredicto y deltas 3d/7d/30d.',
+    tags: ['Balance', 'final', 'handoff', 'mobile', 'web', 'Figtree', 'navbar-E', 'quick-add-v2', 'rings', 'sticky'],
+    version: 'v1.1.0',
+    updatedAt: '2026-12-11',
     component: BalanceFinal
   },
   {
