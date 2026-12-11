@@ -66,13 +66,16 @@
   gap: 36px;
 }
 
-/* Mobile diary fixed header (calendar upward) + clip-masked scrolled macro bar */
+/* Mobile diary fixed chrome (header + calendar + compact summary bar) */
 .bf-diary-chrome {
   flex: 0 0 auto;
   position: relative;
-  z-index: 3;
+  z-index: 2;
   background: var(--x-app);
-  padding: 44px 22px 10px;
+  padding: 44px 22px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   border-bottom: 1px solid transparent;
   transition: border-color 0.16s ease;
 }
@@ -80,90 +83,88 @@
   border-bottom-color: var(--x-line);
 }
 .bf-diary-chrome .bps-top {
-  margin-bottom: 12px;
+  margin-bottom: 2px;
 }
 .bf-diary-chrome .bps-week {
   margin-bottom: 0;
 }
-.bf-scroll-stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
+.bf-diary-summary-bar {
+  background: var(--x-card);
+  border-radius: 14px;
+  padding: 10px 13px;
   display: flex;
   flex-direction: column;
+  gap: 7px;
+}
+.bf-sb-kcal-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bf-sb-kcal {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bf-sb-kcal strong {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bf-sb-kcal small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--x-muted);
+}
+.bf-sb-left {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--x-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bf-sb-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 .bf-diary-body {
-  padding: 10px 22px 64px;
-}
-.bf-sticky-summary {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  width: 100%;
-  padding: 8px 22px 11px;
-  border: 0;
-  border-bottom: 1px solid var(--x-line);
-  background: var(--x-app);
-  color: var(--x-ink);
-  text-align: left;
-  transform: translateY(-100%);
-  pointer-events: none;
-  box-shadow: none;
-  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.22s ease;
-}
-.bf-sticky-summary.is-visible {
-  transform: translateY(0);
-  pointer-events: auto;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
-}
-.bpx[data-theme='dark'] .bf-sticky-summary.is-visible {
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
-}
-.bf-sm-grid {
-  display: grid;
-  grid-template-columns: 1.55fr 1fr 1fr 1fr;
-  gap: 10px;
-  align-items: end;
+  padding: 8px 22px 64px;
 }
 .bf-sm-cell {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 .bf-sm-val {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bf-sm-val strong {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
 .bf-sm-val small {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--x-muted);
 }
 .bf-sm-val b {
   font-weight: 700;
   color: var(--x-muted);
-  margin-right: 1px;
+  margin-right: 2px;
 }
 .bf-sm-bar {
   display: block;
-  height: 4px;
+  height: 3.5px;
   width: 100%;
   border-radius: 999px;
   background: var(--x-line);
   overflow: hidden;
+}
+.bf-sm-bar.is-kcal {
+  height: 5px;
 }
 .bf-sm-bar > span {
   display: block;
