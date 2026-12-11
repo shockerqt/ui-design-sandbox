@@ -66,6 +66,115 @@
   gap: 36px;
 }
 
+/* Mobile diary sticky header (calendar upward) + scrolled compact macro bar */
+.bps-phone .bf-diary-screen {
+  padding: 0 0 40px;
+}
+.bf-diary-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--x-app);
+  padding: 54px 22px 10px;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.16s ease;
+}
+.bf-diary-sticky.is-scrolled {
+  border-bottom-color: var(--x-line);
+}
+.bf-diary-sticky .bps-top {
+  margin-bottom: 14px;
+}
+.bf-diary-sticky .bps-week {
+  margin-bottom: 0;
+}
+.bf-diary-body {
+  padding: 10px 22px 0;
+}
+.bf-sticky-summary {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 22px 11px;
+  border: 0;
+  border-bottom: 1px solid var(--x-line);
+  background: var(--x-app);
+  color: var(--x-ink);
+  text-align: left;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.bf-sticky-summary.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.bf-sticky-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bf-sticky-kcal {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bf-sticky-kcal strong {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.bf-sticky-kcal small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--x-muted);
+}
+.bf-sticky-macros {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bf-sticky-macro {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.bf-sticky-macro i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.bf-sticky-macro b {
+  font-weight: 700;
+  color: var(--x-muted);
+}
+.bf-sticky-meter {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--x-line);
+  overflow: hidden;
+}
+.bf-sticky-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--x-ink);
+  transition: width 0.2s ease;
+}
+
 .bf-spec-card {
   width: 340px;
   max-width: 100%;

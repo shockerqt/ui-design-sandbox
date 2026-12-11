@@ -140,14 +140,30 @@ function mergeMeals(meals: Meal[], hour: string, foods: Food[]): Meal[] {
 /* Mobile Final Prototype (Estética UDS-036 + Navbar E + Botón + v2 Anillos)  */
 /* -------------------------------------------------------------------------- */
 
+const INITIAL_LOGS: Record<number, Meal[]> = {
+  ...LOGS,
+  [TODAY]: [
+    { hour: '08:00', foods: [F.avena, F.platano] },
+    { hour: '10:30', foods: [F.yogur] },
+    { hour: '13:00', foods: [F.pollo, F.ensalada] },
+    { hour: '17:00', foods: [F.marraqueta] },
+    { hour: '20:30', foods: [F.cazuela, F.ensalada] },
+  ],
+};
+
 function MobilePrototype() {
   const phoneRef = useRef<HTMLDivElement>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
+  const diaryScrollRef = useRef<HTMLDivElement>(null);
+  const stickyHeaderRef = useRef<HTMLDivElement>(null);
+  const summaryCardRef = useRef<HTMLElement>(null);
 
   const [screen, setScreen] = useState<MobileScreen>('diary');
   const [day, setDay] = useState(TODAY);
-  const [logs, setLogs] = useState<Record<number, Meal[]>>(LOGS);
+  const [logs, setLogs] = useState<Record<number, Meal[]>>(INITIAL_LOGS);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [showStickySummary, setShowStickySummary] = useState(false);
   const [targetHour, setTargetHour] = useState(() => fmtTime(nowMin()));
   const [source, setSource] = useState('recent');
   const [query, setQuery] = useState('');
@@ -163,6 +179,32 @@ function MobilePrototype() {
     timer.current = setTimeout(() => setToast(null), 1900);
   };
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const syncDiaryScroll = () => {
+    const scroller = diaryScrollRef.current;
+    if (!scroller || screen !== 'diary') {
+      setIsScrolled(false);
+      setShowStickySummary(false);
+      return;
+    }
+    setIsScrolled(scroller.scrollTop > 2);
+    const stickyEl = stickyHeaderRef.current;
+    const summaryEl = summaryCardRef.current;
+    if (!stickyEl || !summaryEl) {
+      setShowStickySummary(false);
+      return;
+    }
+    const stickyBottom = stickyEl.getBoundingClientRect().bottom;
+    const summaryBottom = summaryEl.getBoundingClientRect().bottom;
+    setShowStickySummary(summaryBottom <= stickyBottom + 8);
+  };
+
+  useEffect(() => {
+    const scroller = diaryScrollRef.current;
+    if (scroller) scroller.scrollTop = 0;
+    setIsScrolled(false);
+    setShowStickySummary(false);
+  }, [day, screen]);
 
   const meals = logs[day] ?? [];
   const t = totals(meals);
@@ -220,69 +262,107 @@ function MobilePrototype() {
       <div className="bps-board">
         <div className="bps-board-label">Balance Móvil · Interactúa con el diario y el botón +</div>
         <div ref={phoneRef} className="bps-phone" data-bar="E">
-          <div className="bps-scroll">
+          <div ref={diaryScrollRef} className="bps-scroll" onScroll={syncDiaryScroll}>
             {screen === 'diary' && (
-              <div className="bps-screen">
-                <header className="bps-top">
-                  <div>
-                    <p className="bps-date">{cap(WEEKDAY_NAMES[day - 9])}, {day} de noviembre</p>
-                    <h2 className="bps-h1">{labelForDay}</h2>
-                  </div>
-                  <button type="button" className="bps-round" aria-label="Volver a hoy" onClick={() => setDay(TODAY)}>
-                    <Icon d={I.calendar} />
-                  </button>
-                </header>
-                <nav aria-label="Semana" className="bps-week">
-                  {WEEKDAYS.map((letter, i) => {
-                    const n = 9 + i;
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        className={`bps-day${logs[n]?.length ? ' is-logged' : ''}${n > TODAY ? ' is-future' : ''}`}
-                        aria-pressed={n === day}
-                        aria-label={`${WEEKDAY_NAMES[i]} ${n} de noviembre`}
-                        onClick={() => setDay(n)}
-                      >
-                        <span className="bps-day-l">{letter}</span>
-                        <span className="bps-day-n">{n}</span>
-                        <span aria-hidden="true" className="bps-dot" />
-                      </button>
-                    );
-                  })}
-                </nav>
-                <section aria-label="Resumen del día" className="bps-card bps-today">
-                  <div className="bps-kcal-row">
+              <div className="bps-screen bf-diary-screen">
+                <div ref={stickyHeaderRef} className={`bf-diary-sticky${isScrolled ? ' is-scrolled' : ''}`}>
+                  <header className="bps-top">
                     <div>
-                      <span className="bps-big">{fmt(t.kcal)}</span>
-                      <span className="bps-k">de {fmt(GOAL.kcal)} kcal</span>
+                      <p className="bps-date">{cap(WEEKDAY_NAMES[day - 9])}, {day} de noviembre</p>
+                      <h2 className="bps-h1">{labelForDay}</h2>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span className="bps-mid">{fmt(Math.abs(left))}</span>
-                      <span className="bps-k">{left >= 0 ? 'te quedan' : 'sobre la meta'}</span>
+                    <button type="button" className="bps-round" aria-label="Volver a hoy" onClick={() => setDay(TODAY)}>
+                      <Icon d={I.calendar} />
+                    </button>
+                  </header>
+                  <nav aria-label="Semana" className="bps-week">
+                    {WEEKDAYS.map((letter, i) => {
+                      const n = 9 + i;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          className={`bps-day${logs[n]?.length ? ' is-logged' : ''}${n > TODAY ? ' is-future' : ''}`}
+                          aria-pressed={n === day}
+                          aria-label={`${WEEKDAY_NAMES[i]} ${n} de noviembre`}
+                          onClick={() => setDay(n)}
+                        >
+                          <span className="bps-day-l">{letter}</span>
+                          <span className="bps-day-n">{n}</span>
+                          <span aria-hidden="true" className="bps-dot" />
+                        </button>
+                      );
+                    })}
+                  </nav>
+
+                  <button
+                    type="button"
+                    className={`bf-sticky-summary${showStickySummary ? ' is-visible' : ''}`}
+                    aria-hidden={!showStickySummary}
+                    tabIndex={showStickySummary ? 0 : -1}
+                    aria-label={`Resumen rápido: ${fmt(t.kcal)} de ${fmt(GOAL.kcal)} kcal, proteína ${t.p} g, carbohidratos ${t.c} g, grasa ${t.f} g. Tocar para volver arriba`}
+                    onClick={() => diaryScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                  >
+                    <div className="bf-sticky-summary-row">
+                      <span className="bf-sticky-kcal">
+                        <strong>{fmt(t.kcal)}</strong>
+                        <small> / {fmt(GOAL.kcal)} kcal</small>
+                      </span>
+                      <span className="bf-sticky-macros">
+                        <span className="bf-sticky-macro">
+                          <i aria-hidden="true" style={{ background: 'var(--x-protein)' }} />
+                          <b>P</b> {t.p}g
+                        </span>
+                        <span className="bf-sticky-macro">
+                          <i aria-hidden="true" style={{ background: 'var(--x-carbs)' }} />
+                          <b>C</b> {t.c}g
+                        </span>
+                        <span className="bf-sticky-macro">
+                          <i aria-hidden="true" style={{ background: 'var(--x-fat)' }} />
+                          <b>G</b> {t.f}g
+                        </span>
+                      </span>
                     </div>
-                  </div>
-                  <Meter value={t.kcal} max={GOAL.kcal} thick />
-                  <Macros t={t} />
-                </section>
-                <h3 className="bps-h3">Comidas</h3>
-                {meals.length === 0 ? (
-                  <p className="bps-empty">{day > TODAY ? 'Este día todavía no llega.' : 'Sin registros este día. Toca + para registrar ahora o mantén para otra hora.'}</p>
-                ) : (
-                  meals.map((m) => (
-                    <section key={m.hour} aria-label={`Comidas de las ${m.hour}`} className="bps-group">
-                      <div className="bps-group-h"><b>{m.hour}</b><span>{fmt(totals([m]).kcal)} kcal</span></div>
-                      <ul className="bps-log">
-                        {m.foods.map((f, idx) => (
-                          <li key={`${f.name}-${idx}`}>
-                            <span className="bps-li-main"><b>{f.name}</b><span>{f.portion}</span></span>
-                            <span className="bps-li-v">{f.kcal}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))
-                )}
+                    <div aria-hidden="true" className="bf-sticky-meter">
+                      <span style={{ width: pct(t.kcal, GOAL.kcal) }} />
+                    </div>
+                  </button>
+                </div>
+
+                <div className="bf-diary-body">
+                  <section ref={summaryCardRef} aria-label="Resumen del día" className="bps-card bps-today">
+                    <div className="bps-kcal-row">
+                      <div>
+                        <span className="bps-big">{fmt(t.kcal)}</span>
+                        <span className="bps-k">de {fmt(GOAL.kcal)} kcal</span>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <span className="bps-mid">{fmt(Math.abs(left))}</span>
+                        <span className="bps-k">{left >= 0 ? 'te quedan' : 'sobre la meta'}</span>
+                      </div>
+                    </div>
+                    <Meter value={t.kcal} max={GOAL.kcal} thick />
+                    <Macros t={t} />
+                  </section>
+                  <h3 className="bps-h3">Comidas</h3>
+                  {meals.length === 0 ? (
+                    <p className="bps-empty">{day > TODAY ? 'Este día todavía no llega.' : 'Sin registros este día. Toca + para registrar ahora o mantén para otra hora.'}</p>
+                  ) : (
+                    meals.map((m) => (
+                      <section key={m.hour} aria-label={`Comidas de las ${m.hour}`} className="bps-group">
+                        <div className="bps-group-h"><b>{m.hour}</b><span>{fmt(totals([m]).kcal)} kcal</span></div>
+                        <ul className="bps-log">
+                          {m.foods.map((f, idx) => (
+                            <li key={`${f.name}-${idx}`}>
+                              <span className="bps-li-main"><b>{f.name}</b><span>{f.portion}</span></span>
+                              <span className="bps-li-v">{f.kcal}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ))
+                  )}
+                </div>
               </div>
             )}
 
@@ -455,6 +535,7 @@ function MobilePrototype() {
           <div><dt>Mantener y deslizar ↑</dt><dd>Registra peso en el día seleccionado.</dd></div>
           <div><dt>Mantener y deslizar ↗</dt><dd>Dial de 2 anillos acotado al día: interior 15 min con imanes; exterior ±1 h conservando minutos. La lectura central muestra el día activo ({labelForDay}).</dd></div>
           <div><dt>Volver al +</dt><dd>Cancela el gesto sin registrar.</dd></div>
+          <div><dt>Scroll del diario</dt><dd>Cabecera y calendario semanal fijos arriba; al bajar del resumen aparece una barra sticky con calorías acumuladas y P · C · G.</dd></div>
         </dl>
       </aside>
     </div>
