@@ -84,6 +84,7 @@ def _validate_github_metadata(
     run_attempt: int,
     artifact_id: int,
     transport_digest: str,
+    allow_in_progress_run: bool = False,
 ) -> None:
     if artifact.get("id") != artifact_id or artifact.get("expired") is not False:
         raise CandidateError("artifact identity is absent, expired, or mismatched")
@@ -102,7 +103,13 @@ def _validate_github_metadata(
         raise CandidateError("workflow run ID/attempt mismatch")
     if run.get("head_sha") != source_sha:
         raise CandidateError("workflow run head SHA mismatch")
-    if run.get("status") != "completed" or run.get("conclusion") != "success":
+    status = run.get("status")
+    conclusion = run.get("conclusion")
+    is_completed_success = status == "completed" and conclusion == "success"
+    is_in_progress = allow_in_progress_run and status == "in_progress" and conclusion is None
+    if not (is_completed_success or is_in_progress):
+        if allow_in_progress_run:
+            raise CandidateError("workflow run is neither a completed success nor in progress")
         raise CandidateError("workflow run is not a completed success")
     if run.get("path") != ".github/workflows/ci.yml":
         raise CandidateError("artifact was not produced by the allowlisted CI workflow")
@@ -168,6 +175,7 @@ def verify_candidate(
     artifact_id: int | str,
     transport_digest: str,
     artifact_sha256: str,
+    allow_in_progress_run: bool = False,
 ) -> dict[str, Any]:
     if not HEX_40_RE.fullmatch(source_sha):
         raise CandidateError("source_sha must be 40 lowercase hexadecimal characters")
@@ -189,6 +197,7 @@ def verify_candidate(
         run_attempt=valid_attempt,
         artifact_id=valid_artifact_id,
         transport_digest=transport_digest,
+        allow_in_progress_run=allow_in_progress_run,
     )
 
     observed_transport, _ = _hash_file(artifact_zip, MAX_ZIP_BYTES, "artifact ZIP")
@@ -280,6 +289,7 @@ def main() -> int:
     parser.add_argument("--artifact-id", required=True)
     parser.add_argument("--transport-digest", required=True)
     parser.add_argument("--artifact-sha256", required=True)
+    parser.add_argument("--allow-in-progress-run", action="store_true")
     args = parser.parse_args()
 
     try:
@@ -294,6 +304,7 @@ def main() -> int:
             artifact_id=args.artifact_id,
             transport_digest=args.transport_digest,
             artifact_sha256=args.artifact_sha256,
+            allow_in_progress_run=args.allow_in_progress_run,
         )
     except CandidateError as error:
         print(json.dumps({"status": "error", "message": str(error)}, sort_keys=True))
