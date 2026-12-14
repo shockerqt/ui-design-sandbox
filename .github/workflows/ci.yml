@@ -13,6 +13,11 @@ jobs:
   build:
     name: Build & Validate
     runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.record.outputs.source_sha }}
+      artifact_id: ${{ steps.record.outputs.artifact_id }}
+      artifact_sha256: ${{ steps.record.outputs.artifact_sha256 }}
+      transport_digest: ${{ steps.record.outputs.transport_digest }}
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -56,15 +61,251 @@ jobs:
           compression-level: 0
           retention-days: 30
       - name: Record artifact reference
+        id: record
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
           ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
           ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
         run: |
           python3 - <<'PYTHON'
-          import json, os
+          import json, os, re
           result = json.load(open("package-result.json", encoding="utf-8"))
-          result.update(artifact_id=os.environ["ARTIFACT_ID"], artifact_url=os.environ["ARTIFACT_URL"], transport_digest=os.environ["ARTIFACT_DIGEST"])
+          source_sha = os.environ["SOURCE_SHA"]
+          artifact_id = os.environ["ARTIFACT_ID"]
+          raw_digest = os.environ["ARTIFACT_DIGEST"]
+          transport_digest = raw_digest.removeprefix("sha256:")
+          artifact_sha256 = result.get("artifact_sha256", "")
+          if not re.fullmatch(r"[0-9a-f]{40}", source_sha) or result.get("source_sha") != source_sha:
+              raise SystemExit("invalid source_sha")
+          if not re.fullmatch(r"[1-9][0-9]*", artifact_id):
+              raise SystemExit("invalid artifact_id")
+          if not re.fullmatch(r"[0-9a-f]{64}", artifact_sha256):
+              raise SystemExit("invalid artifact_sha256")
+          if not re.fullmatch(r"[0-9a-f]{64}", transport_digest):
+              raise SystemExit("invalid transport_digest")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"source_sha={source_sha}\n")
+              output.write(f"artifact_id={artifact_id}\n")
+              output.write(f"artifact_sha256={artifact_sha256}\n")
+              output.write(f"transport_digest={transport_digest}\n")
+          result.update(artifact_id=artifact_id, artifact_url=os.environ["ARTIFACT_URL"], transport_digest=raw_digest)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write("```json\n" + json.dumps(result, indent=2) + "\n```\n")
           PYTHON
+
+  deploy:
+    name: Deploy to sandbox.shocker.cl
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sandbox-production
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: sandbox-production-delivery
+      cancel-in-progress: false
+    steps:
+      - name: Checkout exact source
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Fetch and verify exact CI artifact
+        id: candidate
+        env:
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact_sha256 }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+          TRANSPORT_DIGEST: ${{ needs.build.outputs.transport_digest }}
+        run: |
+          set -euo pipefail
+          test "$SOURCE_SHA" = "$GITHUB_SHA"
+          candidate_dir="$RUNNER_TEMP/sandbox-candidate"
+          install -d -m 0700 "$candidate_dir"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$candidate_dir/artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" > "$candidate_dir/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$candidate_dir/artifact.zip"
+          python3 scripts/verify-delivery-candidate.py \
+            --allow-in-progress-run \
+            --artifact-zip "$candidate_dir/artifact.zip" \
+            --artifact-metadata "$candidate_dir/artifact.json" \
+            --workflow-run "$candidate_dir/run.json" \
+            --output-archive "$candidate_dir/sandbox.tar.gz" \
+            --source-sha "$SOURCE_SHA" \
+            --workflow-run-id "$GITHUB_RUN_ID" \
+            --workflow-run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --artifact-id "$ARTIFACT_ID" \
+            --transport-digest "$TRANSPORT_DIGEST" \
+            --artifact-sha256 "$ARTIFACT_DIGEST" > "$candidate_dir/verification.json"
+
+      - name: Execute or reconcile automatic delivery
+        id: delivery
+        env:
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          SANDBOX_DEPLOY_HOST: ${{ vars.SANDBOX_DEPLOY_HOST }}
+          SANDBOX_DEPLOY_SSH_KEY: ${{ secrets.SANDBOX_DEPLOY_SSH_KEY }}
+          SANDBOX_DEPLOY_USER: ${{ vars.SANDBOX_DEPLOY_USER }}
+          SANDBOX_KNOWN_HOSTS: ${{ vars.SANDBOX_DEPLOY_KNOWN_HOSTS }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          ssh_dir="$RUNNER_TEMP/sandbox-ssh"
+          install -d -m 0700 "$ssh_dir"
+          printf '%s\n' "$SANDBOX_DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SANDBOX_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 0600 "$ssh_dir/key" "$ssh_dir/known_hosts"
+          ssh_args=(-F /dev/null -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=10)
+          target="$SANDBOX_DEPLOY_USER@$SANDBOX_DEPLOY_HOST"
+          ssh "${ssh_args[@]}" "$target" status > "$RUNNER_TEMP/status-before.json"
+          MODE_FILE="$RUNNER_TEMP/delivery-mode" EXPECTED_FILE="$RUNNER_TEMP/expected-current" python3 - <<'PYTHON'
+          import json, os, re
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "status-before.json"), encoding="utf-8") as source:
+              status = json.load(source)
+          if status.get("status") != "ok" or status.get("journal_pending") is not False:
+              raise SystemExit("destination status is invalid or requires recovery")
+          current = status.get("current")
+          desired = {"source": os.environ["SOURCE_SHA"], "digest": os.environ["ARTIFACT_DIGEST"]}
+          if current == desired:
+              mode = "reconciled"
+              expected_current = os.environ["SOURCE_SHA"]
+          elif isinstance(current, dict) and isinstance(current.get("source"), str) and re.fullmatch(r"[0-9a-f]{40}", current["source"]):
+              mode = "execute"
+              expected_current = current["source"]
+          else:
+              raise SystemExit("destination current release is absent or malformed")
+          with open(os.environ["MODE_FILE"], "w", encoding="utf-8") as output:
+              output.write(mode + "\n")
+          with open(os.environ["EXPECTED_FILE"], "w", encoding="utf-8") as output:
+              output.write(expected_current + "\n")
+          PYTHON
+          mode=$(<"$RUNNER_TEMP/delivery-mode")
+          expected_current=$(<"$RUNNER_TEMP/expected-current")
+          if test "$mode" = execute; then
+            compare_status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE_SHA...$expected_current" --jq .status)
+            if test "$compare_status" = ahead; then
+              echo "Refusing to downgrade: live release $expected_current is ahead of $SOURCE_SHA" >&2
+              exit 1
+            elif test "$compare_status" = identical; then
+              echo "Refusing to overwrite: live release $expected_current matches $SOURCE_SHA with a different artifact digest" >&2
+              exit 1
+            fi
+            ssh "${ssh_args[@]}" "$target" \
+              "deploy --source-sha $SOURCE_SHA --artifact-sha256 $ARTIFACT_DIGEST --expected-current $expected_current" \
+              < "$RUNNER_TEMP/sandbox-candidate/sandbox.tar.gz" > "$RUNNER_TEMP/delivery-response.json"
+          else
+            cp "$RUNNER_TEMP/status-before.json" "$RUNNER_TEMP/delivery-response.json"
+          fi
+          DELIVERY_MODE="$mode" EXPECTED_CURRENT="$expected_current" python3 - <<'PYTHON'
+          import json, os
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "delivery-response.json"), encoding="utf-8") as source:
+              response = json.load(source)
+          desired_source = os.environ["SOURCE_SHA"]
+          desired_digest = os.environ["ARTIFACT_DIGEST"]
+          if response.get("status") != "ok":
+              raise SystemExit("delivery helper returned a non-success result")
+          if os.environ["DELIVERY_MODE"] == "execute":
+              if response.get("source_sha") != desired_source or response.get("artifact_sha256") != desired_digest:
+                  raise SystemExit("delivery helper result does not match the desired release")
+              if response.get("previous") != os.environ["EXPECTED_CURRENT"]:
+                  raise SystemExit("delivery helper result does not bind expected_current")
+          else:
+              current = response.get("current")
+              if not isinstance(current, dict) or current.get("source") != desired_source or current.get("digest") != desired_digest:
+                  raise SystemExit("reconciled status does not match the desired release")
+          PYTHON
+          ssh "${ssh_args[@]}" "$target" \
+            "verify --source-sha $SOURCE_SHA" > "$RUNNER_TEMP/public-verification.json"
+          python3 - <<'PYTHON'
+          import json, os
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "public-verification.json"), encoding="utf-8") as source:
+              result = json.load(source)
+          if result != {
+              "operation": "verify",
+              "source_sha": os.environ["SOURCE_SHA"],
+              "status": "ok",
+          }:
+              raise SystemExit("public verification result does not match the desired release")
+          PYTHON
+
+      - name: Record bounded result
+        if: always()
+        env:
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact_sha256 }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          DELIVERY_OUTCOME: ${{ steps.delivery.outcome }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+          TRANSPORT_DIGEST: ${{ needs.build.outputs.transport_digest }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re
+          stages = [
+              ("checkout", os.environ["CHECKOUT_OUTCOME"]),
+              ("candidate", os.environ["CANDIDATE_OUTCOME"]),
+              ("delivery", os.environ["DELIVERY_OUTCOME"]),
+          ]
+          failure = next((name for name, outcome in stages if outcome != "success"), None)
+          source_sha = os.environ["SOURCE_SHA"]
+          artifact_digest = os.environ["ARTIFACT_DIGEST"]
+          transport_digest = os.environ["TRANSPORT_DIGEST"]
+          artifact_id_raw = os.environ["ARTIFACT_ID"]
+          if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+              source_sha = None
+          if not re.fullmatch(r"[0-9a-f]{64}", artifact_digest):
+              artifact_digest = None
+          if not re.fullmatch(r"[0-9a-f]{64}", transport_digest):
+              transport_digest = None
+          artifact_id = int(artifact_id_raw) if re.fullmatch(r"[1-9][0-9]*", artifact_id_raw) else None
+          expected_current = None
+          expected_path = os.path.join(os.environ["RUNNER_TEMP"], "expected-current")
+          if os.path.isfile(expected_path):
+              with open(expected_path, encoding="utf-8") as expected_file:
+                  candidate_expected = expected_file.read().strip()
+              if re.fullmatch(r"[0-9a-f]{40}", candidate_expected):
+                  expected_current = candidate_expected
+          result = {
+              "schema_version": 1,
+              "kind": "sandbox.auto_deploy.result",
+              "operation": "deploy",
+              "source_sha": source_sha,
+              "artifact_sha256": artifact_digest,
+              "expected_current": expected_current,
+              "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "workflow_run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "status": "failed" if failure else "succeeded",
+              "candidate": {
+                  "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
+                  "workflow_run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                  "artifact_id": artifact_id,
+                  "transport_digest": transport_digest,
+              },
+          }
+          if failure is not None:
+              result["code"] = f"{failure}_failed"
+          else:
+              mode_path = os.path.join(os.environ["RUNNER_TEMP"], "delivery-mode")
+              with open(mode_path, encoding="utf-8") as mode_file:
+                  result["disposition"] = mode_file.read().strip()
+          with open("sandbox-auto-deploy-result.json", "w", encoding="utf-8") as output:
+              json.dump(result, output, indent=2, sort_keys=True)
+              output.write("\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("```json\n" + json.dumps(result, indent=2, sort_keys=True) + "\n```\n")
+          PYTHON
+
+      - name: Upload bounded result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: sandbox-auto-deploy-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sandbox-auto-deploy-result.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

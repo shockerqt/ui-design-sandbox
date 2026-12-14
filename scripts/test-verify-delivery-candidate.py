@@ -180,6 +180,42 @@ class VerifyDeliveryCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(CandidateError, "release workflow run mismatch"):
             self.fixture.verify()
 
+    def test_rejects_in_progress_run_by_default(self) -> None:
+        data = json.loads(self.fixture.run_path.read_text(encoding="utf-8"))
+        data["status"] = "in_progress"
+        data["conclusion"] = None
+        self.fixture.run_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(CandidateError, "completed success"):
+            self.fixture.verify()
+
+    def test_accepts_in_progress_run_when_explicitly_allowed(self) -> None:
+        data = json.loads(self.fixture.run_path.read_text(encoding="utf-8"))
+        data["status"] = "in_progress"
+        data["conclusion"] = None
+        self.fixture.run_path.write_text(json.dumps(data), encoding="utf-8")
+        result = self.fixture.verify(allow_in_progress_run=True)
+        output = Path(self.temporary.name) / "verified.tar.gz"
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["artifact_id"], ARTIFACT_ID)
+        self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), self.fixture.inner_digest)
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+
+    def test_allow_in_progress_run_still_rejects_invalid_run_states_and_workflow(self) -> None:
+        cases = (
+            ("in_progress_non_null_conclusion", {"status": "in_progress", "conclusion": "failure"}, "neither a completed success nor in progress"),
+            ("queued_run", {"status": "queued", "conclusion": None}, "neither a completed success nor in progress"),
+            ("completed_failure", {"status": "completed", "conclusion": "failure"}, "neither a completed success nor in progress"),
+            ("wrong_workflow_path", {"status": "in_progress", "conclusion": None, "path": ".github/workflows/other.yml"}, "allowlisted CI workflow"),
+        )
+        for label, updates, message in cases:
+            with self.subTest(case=label):
+                self.fixture._write_metadata()
+                data = json.loads(self.fixture.run_path.read_text(encoding="utf-8"))
+                data.update(updates)
+                self.fixture.run_path.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaisesRegex(CandidateError, message):
+                    self.fixture.verify(allow_in_progress_run=True)
+
     def test_rejects_noncanonical_numeric_inputs(self) -> None:
         for field in ("run_id", "run_attempt", "artifact_id"):
             with self.subTest(field=field):
