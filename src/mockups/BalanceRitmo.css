@@ -1,0 +1,120 @@
+.bps-phone .br-view {
+  --md-bg: var(--x-app);
+  --md-surface: var(--x-card);
+  --md-container: var(--x-line);
+  --md-ink: var(--x-ink);
+  --md-muted: var(--x-muted);
+  --md-outline: var(--x-line);
+  --md-primary: var(--x-fab);
+  --md-on-primary: var(--x-fab-ink);
+  --md-secondary: var(--x-line);
+  --md-on-secondary: var(--x-ink);
+  --study-action-gradient: var(--x-fab);
+  --study-header-gradient: var(--x-app);
+  --md-font: 'Figtree', sans-serif;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 22px 0 12px;
+  font-size: 15px;
+  color: var(--x-ink);
+  overflow: auto;
+  scrollbar-width: none;
+}
+.br-view :is(h2, h3, button, input, select) {
+  font-family: inherit;
+}
+.br-view .blw-page-header h2 {
+  font-size: 30px;
+  font-weight: 800;
+}
+.br-view .blw-add-header h2 {
+  font-family: inherit;
+  font-weight: 800;
+}
+.br-view .blw-feed {
+  padding-bottom: 48px;
+}
+.br-view .blw-field:has([aria-label='Colores']) {
+  display: none;
+}
+.br-form,
+.br-selector label {
+  display: grid;
+  gap: 14px;
+}
+.br-form {
+  padding: 20px 22px 54px;
+}
+.br-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.br-form select,
+.br-form input:not([type='checkbox']),
+.br-selector select {
+  background: var(--x-card);
+  color: var(--x-ink);
+  padding: 12px;
+  border-radius: 12px;
+  width: 100%;
+  font: inherit;
+  border: none;
+}
+.br-form label.br-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border-bottom: 1px solid var(--x-line);
+}
+.br-entry small {
+  margin-left: auto;
+  color: var(--x-muted);
+}
+.br-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.br-tools h3 {
+  margin-right: auto;
+}
+.br-tools button,
+.br-item {
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.br-tools button {
+  font-size: 13px;
+  min-height: 42px;
+  font-weight: 600;
+}
+.br-selector p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.br-selector small {
+  color: var(--x-muted);
+}
+.br-view h2[tabindex='-1']:focus {
+  outline: none;
+}
+.br-view .blw-calendar-key button {
+  display: none;
+}
+.br-view .br-today {
+  align-self: center;
+  margin: 0 0 15px;
+}
+.br-view progress {
+  width: 100%;
+  height: 10px;
+}

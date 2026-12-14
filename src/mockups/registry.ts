@@ -24,9 +24,19 @@ import { BalanceNavbarStudy } from './BalanceNavbarStudy';
 import { BalanceQuickAddRadial } from './BalanceQuickAddRadial';
 import { BalancePrototypeStyle } from './BalancePrototypeStyle';
 import { BalanceQuickAddV2 } from './BalanceQuickAddV2';
-import { BalanceFinal } from './BalanceFinal';
+import { BalanceFinal, BalanceRitmo } from './BalanceFinal';
 
 export const mockupRegistry: MockupItem[] = [
+  {
+    id: 'balance-ritmo',
+    title: 'Balance · Ritmo (Móvil + Web)',
+    category: 'Dashboards',
+    description: 'Diario, registro, mediciones, resumen, biblioteca y cuenta con un lenguaje visual compartido.',
+    tags: ['Balance', 'diario', 'mobile', 'web', 'Ritmo'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-14',
+    component: BalanceRitmo
+  },
   {
     id: 'balance-final',
     title: 'Balance · Versión final (Móvil + Web)',

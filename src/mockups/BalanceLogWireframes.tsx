@@ -55,7 +55,7 @@ const sample = (id: string, name: string, portion: string, time: string, calorie
 };
 
 // Illustrative intake only. Five four-food groups and one peanut/raisin group.
-const SAMPLE_FOODS: Food[] = [
+export const SAMPLE_FOODS: Food[] = [
   sample('a1', 'Pan integral', '2 rebanadas', '08:05', 160, 7, 28, 3, 4),
   sample('a2', 'Huevos revueltos', '2 unidades', '08:08', 145, 13, 1, 10),
   sample('a3', 'Palta', '40 g', '08:08', 64, 1, 3, 6, 3),

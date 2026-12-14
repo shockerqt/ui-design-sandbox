@@ -1,3 +1,5 @@
+import { useRitmoMobile } from './BalanceRitmoMobile';
+import { WebAccess, WebEditor, type WebEdit } from './BalanceRitmoWeb';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Switch } from '@base-ui/react/switch';
@@ -151,7 +153,40 @@ const INITIAL_LOGS: Record<number, Meal[]> = {
   ],
 };
 
-function MobilePrototype() {
+function RitmoSummary({ t, target = GOAL.kcal, showMacros = true }: { target?: number; showMacros?: boolean; t: ReturnType<typeof totals> }) {
+  const remaining = target - t.kcal;
+  return (
+    <div className="bf-budget">
+      <div className="bf-budget-row">
+        <div>
+          <b>{remaining < 0 ? 'Sobre la meta' : remaining === 0 ? 'Meta alcanzada' : 'Te quedan'}</b>
+          <div><strong>{fmt(Math.abs(remaining))}</strong> kcal</div>
+        </div>
+        <div className="bps-k">
+          <b>{fmt(t.kcal)}</b> consumidas<br />Meta {fmt(target)} kcal
+        </div>
+      </div>
+      <Meter value={t.kcal} max={target} thick />
+      {showMacros && <Macros t={t} />}
+    </div>
+  );
+}
+
+function summaryHistory(range: string, ritmo: boolean) {
+  // Independent historical sample ending yesterday, with the same tail for all ranges.
+  const history = [2040, 2120, 1960, 2280, 2010, 1930, 2140, 2160, 1910, 2010, 2080, 2250, 1940, 2000];
+  const series = Array.from({ length: Number(range) }, (_, i) => {
+    const ago = Number(range) - i - 1;
+    return history[history.length - 1 - ago % history.length] + 20 * Math.floor(ago / history.length);
+  });
+  const average = ritmo ? Math.round(series.reduce((sum, x) => sum + x, 0) / series.length) : WEEK_AVG;
+  const trend = ({ '7': '−0,6', '14': '−0,9', '30': '−1,8', '90': '−3,4' } as Record<string, string>)[range];
+  const trendLabel = ritmo ? `${trend} kg en ${range} días` : WEIGHT.delta;
+
+  return { series, average, trendLabel };
+}
+
+function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:boolean; onToggleDark:(v:boolean)=>void }) {
   const phoneRef = useRef<HTMLDivElement>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
@@ -193,11 +228,20 @@ function MobilePrototype() {
   }, [day, screen]);
 
   const meals = logs[day] ?? [];
+  const mobile = useRitmoMobile({
+    day, setDay, meals, dark, onToggleDark, logs,
+    save: next => setLogs(cur => ({ ...cur, ...next })),
+  });
+  const explore = (page: Parameters<typeof mobile.open>[0]) => {
+    setScreen('diary');
+    mobile.open(page);
+  };
   const t = totals(meals);
   const labelForDay = dayTitle(day);
   const magnets = magnetsFrom(meals.map((m) => parseHour(m.hour)), HABITUAL);
 
   const openAddAt = (hour: string) => {
+    mobile.close();
     setTargetHour(hour);
     setPicked(new Set());
     setQuery('');
@@ -225,7 +269,7 @@ function MobilePrototype() {
     },
     onAction: (id: V2Action) => {
       if (id === 'weight') {
-        show(`Peso registrado · ${labelForDay}`);
+        ritmo ? explore('weight') : show(`Peso registrado · ${labelForDay}`);
       } else {
         setSheet(fmtTime(Math.floor(nowMin() / 15) * 15));
       }
@@ -239,15 +283,21 @@ function MobilePrototype() {
 
   const filteredAdd = SOURCES[source].filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
   const pickedKcal = Object.values(F).filter((f) => picked.has(f.name)).reduce((s, f) => s + f.kcal, 0);
-  const scale = 120 - 28;
-  const currentTab: NavTab = screen === 'summary' ? 'summary' : 'diary';
+  const { series, average, trendLabel } = summaryHistory(range, ritmo);
+  const showWeight = !ritmo || mobile.tracking;
+  const scale = ritmo ? Math.min(92, 112 * mobile.target / Math.max(...series)) : 92;
+  const currentTab: NavTab = mobile.page === 'measures' || mobile.page === 'weight'
+    ? 'measures'
+    : mobile.page && !['calendar', 'labels', 'batch', 'nutrition'].includes(mobile.page)
+      ? 'profile'
+      : screen === 'summary' ? 'summary' : 'diary';
 
   return (
     <div className="bf-mobile-grid">
       <div className="bps-board">
         <div className="bps-board-label">Balance Móvil · Interactúa con el diario y el botón +</div>
         <div ref={phoneRef} className="bps-phone" data-bar="E">
-          {screen === 'diary' ? (
+          {mobile.view ?? (screen === 'diary' ? (
             <>
               <div className={`bf-diary-chrome${isScrolled ? ' is-scrolled' : ''}`}>
                 <header className="bps-top">
@@ -255,7 +305,7 @@ function MobilePrototype() {
                     <p className="bps-date">{cap(WEEKDAY_NAMES[day - 9])}, {day} de noviembre</p>
                     <h2 className="bps-h1">{labelForDay}</h2>
                   </div>
-                  <button type="button" className="bps-round" aria-label="Volver a hoy" onClick={() => setDay(TODAY)}>
+                  <button type="button" className="bps-round" aria-label={ritmo?'Calendario':'Volver a hoy'} onClick={() => ritmo?explore('calendar'):setDay(TODAY)}>
                     <Icon d={I.calendar} />
                   </button>
                 </header>
@@ -280,14 +330,15 @@ function MobilePrototype() {
                 </nav>
 
                 <section aria-label="Resumen del día" className="bf-diary-summary-bar">
+                  {ritmo ? <RitmoSummary t={t} target={mobile.target} showMacros={mobile.showMacros} /> : (
                   <div className="bf-sm-grid">
                     <div className="bf-sm-cell is-kcal">
                       <span className="bf-sm-val">
                         <strong>{fmt(t.kcal)}</strong>
-                        <small>/{fmt(GOAL.kcal)}</small>
+                        <small>/{fmt(mobile.target)}</small>
                       </span>
                       <span aria-hidden="true" className="bf-sm-bar">
-                        <span style={{ width: pct(t.kcal, GOAL.kcal), background: 'var(--x-ink)' }} />
+                        <span style={{ width: pct(t.kcal, mobile.target), background: 'var(--x-ink)' }} />
                       </span>
                     </div>
                     <div className="bf-sm-cell">
@@ -309,12 +360,16 @@ function MobilePrototype() {
                       </span>
                     </div>
                   </div>
+                  )}
                 </section>
               </div>
 
               <div ref={diaryScrollRef} className="bps-scroll" onScroll={syncDiaryScroll}>
                 <div className="bf-diary-body">
-                  <h3 className="bps-h3" style={{ marginTop: 6 }}>Comidas</h3>
+                  {ritmo ? <div className="br-tools"><h3 className="bps-h3">Comidas</h3>
+                    <button onClick={()=>explore('nutrition')}>Nutrición</button>
+                    <button onClick={()=>explore('batch')}>Seleccionar</button></div> :
+                    <h3 className="bps-h3" style={{ marginTop: 6 }}>Comidas</h3>}
                   {meals.length === 0 ? (
                     <p className="bps-empty">{day > TODAY ? 'Este día todavía no llega.' : 'Sin registros este día. Toca + para registrar ahora o mantén para otra hora.'}</p>
                   ) : (
@@ -324,7 +379,8 @@ function MobilePrototype() {
                         <ul className="bps-log">
                           {m.foods.map((f, idx) => (
                             <li key={`${f.name}-${idx}`}>
-                              <span className="bps-li-main"><b>{f.name}</b><span>{f.portion}</span></span>
+                              {ritmo ? <button className="bps-li-main br-item" onClick={()=>mobile.open('batch',m.hour+'-'+idx,m.hour)}><b>{f.name}</b><span>{f.portion}</span></button> :
+                              <span className="bps-li-main"><b>{f.name}</b><span>{f.portion}</span></span>}
                               <span className="bps-li-v">{f.kcal}</span>
                             </li>
                           ))}
@@ -341,17 +397,17 @@ function MobilePrototype() {
               <div className="bps-screen">
                 <header className="bps-top">
                   <div>
-                    <p className="bps-date">Últimos {range} días</p>
+                    <p className="bps-date">{ritmo ? `Hasta ayer · ${range} días` : `Últimos ${range} días`}</p>
                     <h2 className="bps-h1">Resumen</h2>
                   </div>
                   <Seg label="Periodo móvil" value={range} onChange={setRange} items={[['7', '7 d'], ['30', '30 d'], ['90', '90 d']]} />
                 </header>
                 <section className="bps-stats">
-                  <div className="bps-card bps-stat"><span className="bps-k">Promedio</span><span className="bps-mid">{fmt(WEEK_AVG)} <small>kcal</small></span></div>
-                  <div className="bps-card bps-stat"><span className="bps-k">Peso</span><span className="bps-mid">{WEIGHT.now} <small>kg</small></span></div>
+                  <div className="bps-card bps-stat"><span className="bps-k">Promedio</span><span className="bps-mid">{fmt(average)} <small>kcal</small></span></div>
+                  {showWeight && <div className="bps-card bps-stat"><span className="bps-k">Peso</span><span className="bps-mid">{WEIGHT.now} <small>kg</small></span></div>}
                 </section>
-                <section className="bps-card bps-block">
-                  <div className="bps-block-h"><b>Tendencia de peso</b><span className="bps-k">{WEIGHT.delta}</span></div>
+                {showWeight && <section className="bps-card bps-block">
+                  <div className="bps-block-h"><b>Tendencia de peso</b><span className="bps-k">{trendLabel}</span></div>
                   <div className="bf-delta-row">
                     {WEIGHT_DELTAS.map((d) => (
                       <div key={d.label} className="bf-delta-pill">
@@ -360,20 +416,20 @@ function MobilePrototype() {
                       </div>
                     ))}
                   </div>
-                  <svg role="img" aria-label={`Tendencia de peso: ${WEIGHT.delta}`} viewBox="0 0 310 70" className="bps-trend">
+                  <svg role="img" aria-label={`Tendencia de peso: ${trendLabel}`} viewBox="0 0 310 70" className="bps-trend">
                     <path d={WEIGHT.path} />
                     <circle cx={306} cy={54} r={5} />
                   </svg>
-                </section>
+                </section>}
                 <section className="bps-card bps-block">
-                  <div className="bps-block-h"><b>Calorías</b><span className="bps-k">meta {fmt(GOAL.kcal)}</span></div>
-                  <div role="img" aria-label="Calorías por día frente a la meta" className="bps-chart">
+                  <div className="bps-block-h"><b>Calorías</b><span className="bps-k">meta {fmt(mobile.target)}</span></div>
+                  <div role="img" aria-label="Calorías por día frente a la meta" className="bps-chart" style={ritmo ? {gridTemplateColumns: `repeat(${range}, 1fr)`, gap: Number(range) > 7 ? 1 : 6} : undefined}>
                     <div aria-hidden="true" className="bps-goal" style={{ bottom: scale }} />
-                    {WEEK_KCAL.map((k, i) => (
-                      <div key={i} className={`bps-bar${!k ? ' is-empty' : i === 3 ? ' is-current' : ''}`} style={{ height: k ? Math.round((k / GOAL.kcal) * scale) : 4 }} />
+                    {(ritmo ? series : WEEK_KCAL).map((k, i) => (
+                      <div key={i} className={`bps-bar${!k ? ' is-empty' : i === (ritmo ? series.length - 1 : 3) ? ' is-current' : ''}`} style={{ height: k ? Math.round((k / mobile.target) * scale) : 4 }} />
                     ))}
                   </div>
-                  <div aria-hidden="true" className="bps-axis">{WEEKDAYS.map((l) => <span key={l}>{l}</span>)}</div>
+                  {ritmo ? <div className="bps-block-h bps-k"><span>Hace {range} días</span><span>Ayer</span></div> : <div aria-hidden="true" className="bps-axis">{WEEKDAYS.map((l) => <span key={l}>{l}</span>)}</div>}
                 </section>
                 <section className="bps-card bps-block">
                   <div className="bps-block-h"><b>Macros promedio</b></div>
@@ -398,6 +454,7 @@ function MobilePrototype() {
                   <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar alimento" placeholder="Buscar alimento" />
                 </label>
                 <Seg label="Origen" value={source} onChange={setSource} className="is-chips" items={[['recent', 'Recientes'], ['frequent', 'Frecuentes'], ['mine', 'Mis alimentos']]} />
+                {ritmo && <button className="bps-pill" onClick={()=>{setScreen('diary');mobile.open('labels',undefined,targetHour)}}>Biblioteca y etiquetas</button>}
                 <ul className="bps-log bps-pick">
                   {filteredAdd.map((f) => {
                     const on = picked.has(f.name);
@@ -420,9 +477,9 @@ function MobilePrototype() {
               </div>
             )}
             </div>
-          )}
+          ))}
 
-          {screen === 'add' ? (
+          {screen === 'add' && !mobile.page ? (
             <footer className="bps-foot">
               <div aria-live="polite">
                 <b>{picked.size} {picked.size === 1 ? 'alimento' : 'alimentos'}</b>
@@ -431,13 +488,13 @@ function MobilePrototype() {
               <button type="button" className="bps-primary" disabled={picked.size === 0} onClick={savePicked}>Guardar</button>
               <span aria-hidden="true" className="bpx-home" />
             </footer>
-          ) : (
+          ) : ['login','callback','logout'].includes(mobile.page ?? '') ? null : (
             <>
               <PlusNavBar
                 current={currentTab}
                 labels
                 shape="float"
-                onTab={(tab) => { if (tab === 'diary' || tab === 'summary') setScreen(tab); else show(`Pestaña ${tab} · fuera de demo`); }}
+                onTab={(tab) => { mobile.close(); if (tab === 'diary' || tab === 'summary') setScreen(tab); else if (ritmo) explore(tab); else show(`Pestaña ${tab} · fuera de demo`); }}
               />
               <RadialLayerV2
                 mode={g.mode}
@@ -451,7 +508,7 @@ function MobilePrototype() {
                 onPick={(id) => {
                   g.close();
                   if (id === 'time') setSheet(fmtTime(Math.floor(nowMin() / 15) * 15));
-                  else show(`Peso registrado · ${labelForDay}`);
+                  else ritmo ? explore('weight') : show(`Peso registrado · ${labelForDay}`);
                 }}
               />
               <PlusButton
@@ -489,7 +546,7 @@ function MobilePrototype() {
         </div>
       </div>
 
-      <aside className="bf-spec-card" aria-label="Decisiones consolidadas">
+      {ritmo ? <div onChangeCapture={()=>setScreen('diary')}>{mobile.selector}</div> : <aside className="bf-spec-card" aria-label="Decisiones consolidadas">
         <div>
           <h3>Decisiones cerradas</h3>
           <p className="bps-k" style={{ marginTop: 4 }}>Contrato visual y gestual para la implementación en Balance.</p>
@@ -509,7 +566,7 @@ function MobilePrototype() {
           <div><dt>Volver al +</dt><dd>Cancela el gesto sin registrar.</dd></div>
           <div><dt>Scroll del diario</dt><dd>Cabecera, calendario semanal y barra compacta de calorías + P · C · G fijos arriba; solo las comidas hacen scroll debajo, sin tarjeta gigante ni parpadeo.</dd></div>
         </dl>
-      </aside>
+      </aside>}
     </div>
   );
 }
@@ -518,7 +575,7 @@ function MobilePrototype() {
 /* Web Final Prototype (BAL-111 parity + Prototype tokens + UDS-033 summary)  */
 /* -------------------------------------------------------------------------- */
 
-function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v: boolean) => void }) {
+function WebPrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark: boolean; onToggleDark: (v: boolean) => void }) {
   const [section, setSection] = useState<WebSection>('diary');
   const [day, setDay] = useState(TODAY);
   const [logs, setLogs] = useState<Record<number, Meal[]>>(LOGS);
@@ -530,6 +587,13 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
   const [libSelected, setLibSelected] = useState<string>(ALL_FOODS[0].name);
   const [range, setRange] = useState('30');
   const [weightEnabled, setWeightEnabled] = useState(true);
+
+  const frame = useRef<HTMLDivElement>(null);
+  const [signedIn, setSignedIn] = useState(true);
+  const [edit, setEdit] = useState<WebEdit | null>(null);
+  const [library, setLibrary] = useState(ALL_FOODS);
+  const [customTime, setCustomTime] = useState('19:30');
+  const stagedFoods = (ritmo ? library : Object.values(F)).filter(food => staged.has(food.name));
 
   const meals = logs[day] ?? [];
   const t = totals(meals);
@@ -545,17 +609,59 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
   };
 
   const commitStaged = () => {
-    const items = Object.values(F).filter((f) => staged.has(f.name));
+    const items = stagedFoods;
     if (items.length === 0) return;
-    const hour = timeMode === 'now' ? fmtTime(nowMin()) : '19:30';
+    const hour = timeMode === 'now' ? fmtTime(nowMin()) : customTime;
     setLogs((cur) => ({ ...cur, [day]: mergeMeals(cur[day] ?? [], hour, items) }));
     setStaged(new Set());
   };
 
-  const filteredLog = RECENT.filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
-  const filteredLib = ALL_FOODS.filter((f) => libFilter === 'all' || f.source === libFilter);
-  const activeLibFood = ALL_FOODS.find((f) => f.name === libSelected) ?? ALL_FOODS[0];
+  const filteredLog = (ritmo ? library : RECENT).filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const filteredLib = library.filter((f) => libFilter === 'all' || f.source === libFilter);
+  const available = ritmo ? filteredLib : ALL_FOODS;
+  const activeLibFood = available.find((f) => f.name === libSelected) ?? available[0];
+  const finishEdit = () => {
+    setSelectedIds(new Set());
+    setEdit(null);
+  };
+
+  const updateFood = (next?: Food, hour = '') => {
+    if (edit?.kind === 'entry') {
+      const kept = meals.map(m => m.hour === edit.hour
+        ? { ...m, foods: m.foods.filter((_, idx) => idx !== edit.index) }
+        : m).filter(m => m.foods.length);
+      setLogs({ ...logs, [day]: next ? mergeMeals(kept, hour, [next]) : kept });
+    } else if (edit?.kind === 'food') {
+      const original = edit.food?.name;
+      const kept = library.filter(item => item.name !== original);
+      setLibrary(next ? [{ ...next, source: 'personal' }, ...kept] : kept);
+      if (original && staged.has(original)) {
+        const updated = new Set(staged);
+        updated.delete(original);
+        if (next) updated.add(next.name);
+        setStaged(updated);
+      }
+      setLibSelected(next?.name ?? kept[0].name);
+      setLibFilter('all');
+    }
+    finishEdit();
+  };
+
+  const transfer = (target: number) => {
+    let destination = logs[target] ?? [];
+    const source = meals.map(m => {
+      const chosen = (_: Food, idx: number) => selectedIds.has(`${m.hour}-${m.foods[idx].name}-${idx}`);
+      const items = m.foods.filter(chosen);
+      if (items.length) destination = mergeMeals(destination, m.hour, items);
+      return { ...m, foods: m.foods.filter((food, idx) => !chosen(food, idx)) };
+    });
+    setLogs({ ...logs, [day]: edit?.kind === 'move' ? source.filter(m => m.foods.length) : meals, [target]: destination });
+    setDay(target);
+    finishEdit();
+  };
   const scale = 120 - 28;
+  const { series, average, trendLabel } = summaryHistory(range, ritmo);
+  const showWeight = !ritmo || weightEnabled;
 
   const NAV: { id: WebSection; label: string; icon: string }[] = [
     { id: 'diary', label: 'Diario', icon: I.diary },
@@ -564,8 +670,12 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
     { id: 'settings', label: 'Configuración', icon: I.settings },
   ];
 
+  if (ritmo && !signedIn) return <WebAccess onLogin={() => { setSignedIn(true); setSection('diary'); }} />;
+
   return (
-    <div className="bf-web-frame">
+    <div className="bf-web-frame" ref={frame}>
+      {edit && <WebEditor edit={edit} container={frame} day={day} names={library.map(f => f.name)}
+        close={() => setEdit(null)} save={updateFood} transfer={transfer} remove={() => updateFood()} />}
       <nav className="bf-web-nav" aria-label="Navegación Balance Web">
         <div className="bf-web-brand">
           <strong>Balance</strong>
@@ -599,7 +709,7 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                 <p className="bps-date">{cap(WEEKDAY_NAMES[day - 9])}, {day} de noviembre</p>
                 <h3>{labelForDay}</h3>
               </div>
-              <button type="button" className="bps-pill" onClick={() => setDay(TODAY)}>
+              <button type="button" className="bps-pill" onClick={() => { setDay(TODAY); if (ritmo) finishEdit(); }}>
                 <Icon d={I.calendar} size={15} />Ir a hoy
               </button>
             </header>
@@ -626,6 +736,7 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                 </nav>
 
                 <section className="bps-card bps-today">
+                  {ritmo ? <RitmoSummary t={t} /> : <>
                   <div className="bps-kcal-row">
                     <div>
                       <span className="bps-big">{fmt(t.kcal)}</span>
@@ -638,14 +749,15 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                   </div>
                   <Meter value={t.kcal} max={GOAL.kcal} thick />
                   <Macros t={t} />
+                  </>}
                 </section>
 
                 {selectedIds.size > 0 && (
                   <div className="bf-sel-bar" role="region" aria-label="Acciones de selección">
                     <span>{selectedIds.size} seleccionados</span>
                     <div className="bf-sel-actions">
-                      <button type="button" className="bf-sel-btn" onClick={() => setSelectedIds(new Set())}>Copiar a Hoy</button>
-                      <button type="button" className="bf-sel-btn" onClick={() => setSelectedIds(new Set())}>Mover</button>
+                      <button type="button" className="bf-sel-btn" onClick={() => ritmo ? setEdit({ kind: 'copy' }) : setSelectedIds(new Set())}>{ritmo ? 'Copiar' : 'Copiar a Hoy'}</button>
+                      <button type="button" className="bf-sel-btn" onClick={() => ritmo ? setEdit({ kind: 'move' }) : setSelectedIds(new Set())}>Mover</button>
                       <button type="button" className="bf-sel-btn" onClick={() => setSelectedIds(new Set())}>Cancelar</button>
                     </div>
                   </div>
@@ -668,6 +780,9 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                               </button>
                               <span className="bps-li-main"><b>{f.name}</b><span>{f.portion} · P {f.p} · C {f.c} · G {f.f}</span></span>
                               <span className="bps-li-v">{f.kcal}</span>
+                              {ritmo && <button className="br-edit" aria-label={`Editar ${f.name}`} onClick={() => setEdit({ kind: 'entry', food: f, hour: m.hour, index: idx })}>
+                                <Icon d="M4 16 16 4l4 4L8 20H4zM13 7l4 4" size={16} />
+                              </button>}
                             </li>
                           );
                         })}
@@ -679,13 +794,15 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
 
               <aside className="bf-web-log-panel" aria-label="Panel registrar">
                 <div className="bf-web-panel-head">
-                  <b>Registrar en {labelForDay}</b>
-                  <Seg label="Hora web" value={timeMode} onChange={setTimeMode} items={[['now', 'Ahora'], ['other', '19:30']]} />
+                  <b>{ritmo ? 'Registrar comida' : `Registrar en ${labelForDay}`}</b>
+                  <Seg label="Hora web" value={timeMode} onChange={setTimeMode} items={[['now', 'Ahora'], ['other', ritmo ? 'Otra hora' : '19:30']]} />
                 </div>
+                {ritmo && timeMode === 'other' && <label className="br-time">Hora del registro<input type="time" value={customTime} onChange={event => setCustomTime(event.target.value)} /></label>}
                 <label className="bps-field">
                   <Icon d={I.search} size={17} width={2.2} />
                   <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar alimento" aria-label="Buscar alimento en web" />
                 </label>
+                {ritmo && !filteredLog.length && <p className="bps-k">Sin resultados. Puedes crear el alimento en Biblioteca.</p>}
                 <ul className="bps-log bps-pick">
                   {filteredLog.map((f) => {
                     const on = staged.has(f.name);
@@ -707,10 +824,10 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                 </ul>
                 <div className="bf-web-panel-foot">
                   <div>
-                    <b style={{ display: 'block', fontSize: 14 }}>{staged.size} seleccionados</b>
-                    <span className="bps-k">{fmt(Object.values(F).filter((f) => staged.has(f.name)).reduce((s, f) => s + f.kcal, 0))} kcal</span>
+                    <b style={{ display: 'block', fontSize: 14 }}>{staged.size} {ritmo && staged.size === 1 ? 'seleccionado' : 'seleccionados'}</b>
+                    <span className="bps-k">{fmt(stagedFoods.reduce((s, f) => s + f.kcal, 0))} kcal</span>
                   </div>
-                  <button type="button" className="bps-primary" disabled={staged.size === 0} onClick={commitStaged}>Registrar</button>
+                  <button type="button" className="bps-primary" disabled={staged.size === 0 || (timeMode === 'other' && !customTime)} onClick={commitStaged}>Registrar</button>
                 </div>
               </aside>
             </div>
@@ -726,8 +843,10 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
               </div>
               <Seg label="Filtro biblioteca" value={libFilter} onChange={setLibFilter} items={[['all', 'Todos'], ['personal', 'Mis alimentos'], ['oficial', 'Oficial']]} />
             </header>
+            {ritmo && <div><button className="bps-pill" onClick={() => setEdit({ kind: 'food' })}><Icon d={I.plus} size={16} />Nuevo alimento</button></div>}
             <div className="bf-lib-grid">
               <div>
+                {!filteredLib.length && <p className="bps-k">Todavía no tienes alimentos personales.</p>}
                 {filteredLib.map((f) => (
                   <button
                     key={f.name}
@@ -746,7 +865,7 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                   </button>
                 ))}
               </div>
-              <aside className="bps-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {activeLibFood && <aside className="bps-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
                   <span className="bps-k">{activeLibFood.source === 'personal' ? 'Alimento personal' : 'Catálogo oficial'}</span>
                   <h4 style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 800 }}>{activeLibFood.name}</h4>
@@ -754,7 +873,15 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                 </div>
                 <span className="bps-big">{activeLibFood.kcal} <small style={{ fontSize: 15, fontWeight: 600, color: 'var(--x-muted)' }}>kcal</small></span>
                 <Macros t={activeLibFood} />
-              </aside>
+                {ritmo && <>
+                  <button className="bps-primary" onClick={() => {
+                    setStaged(new Set([...staged, activeLibFood.name]));
+                    setQuery('');
+                    setSection('diary');
+                  }}>Agregar al registro</button>
+                  {activeLibFood.source === 'personal' && <button className="bps-pill" onClick={() => setEdit({ kind: 'food', food: activeLibFood })}>Editar alimento</button>}
+                </>}
+              </aside>}
             </div>
           </>
         )}
@@ -763,7 +890,7 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
           <>
             <header className="bf-web-head">
               <div>
-                <p className="bps-date">Balance energético y tendencia</p>
+                <p className="bps-date">{ritmo ? `Últimos ${range} días completos · hasta ayer` : 'Balance energético y tendencia'}</p>
                 <h3>Resumen</h3>
               </div>
               <Seg label="Periodo web" value={range} onChange={setRange} items={[['7', '7 d'], ['14', '14 d'], ['30', '30 d'], ['90', '90 d']]} />
@@ -771,42 +898,44 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
 
             <section className="bf-verdict" aria-label="Veredicto del periodo">
               <div>
-                <strong>En ritmo de déficit suave (−150 kcal/día)</strong>
-                <span>Promedio de {fmt(WEEK_AVG)} kcal frente a meta de {fmt(GOAL.kcal)} kcal · tendencia estable a la baja.</span>
+                <strong>{ritmo ? `Promedio de ${fmt(GOAL.kcal - average)} kcal por debajo de la meta diaria` : 'En ritmo de déficit suave (−150 kcal/día)'}</strong>
+                <span>Promedio de {fmt(average)} kcal frente a meta de {fmt(GOAL.kcal)} kcal{showWeight && ' · tendencia estable a la baja'}.</span>
               </div>
-              <div className="bf-delta-row" style={{ minWidth: 260 }}>
+              {showWeight && <div className="bf-delta-row" style={{ minWidth: 260 }}>
                 {WEIGHT_DELTAS.map((d) => (
                   <div key={d.label} className="bf-delta-pill">
                     <span>{d.label}</span>
                     <strong>{d.value}</strong>
                   </div>
                 ))}
-              </div>
+              </div>}
             </section>
 
-            <section className="bf-web-kpis">
-              <div className="bps-card bps-stat"><span className="bps-k">Promedio diario</span><span className="bps-mid">{fmt(WEEK_AVG)} <small>kcal</small></span></div>
-              <div className="bps-card bps-stat"><span className="bps-k">Peso tendencia</span><span className="bps-mid">{WEIGHT.now} <small>kg</small></span></div>
-              <div className="bps-card bps-stat"><span className="bps-k">Adherencia</span><span className="bps-mid">6 / 7 <small>días</small></span></div>
+            <section className="bf-web-kpis" data-weight={showWeight}>
+              <div className="bps-card bps-stat"><span className="bps-k">Promedio diario</span><span className="bps-mid">{fmt(average)} <small>kcal</small></span></div>
+              {showWeight && <div className="bps-card bps-stat"><span className="bps-k">Peso tendencia</span><span className="bps-mid">{WEIGHT.now} <small>kg</small></span></div>}
+              <div className="bps-card bps-stat"><span className="bps-k">{ritmo ? 'Dentro de la meta' : 'Adherencia'}</span><span className="bps-mid">{ritmo ? `${series.filter(k => k <= GOAL.kcal).length} / ${range}` : '6 / 7'} <small>días</small></span></div>
             </section>
 
-            <section className="bf-web-charts">
+            <section className="bf-web-charts" data-weight={showWeight}>
               <div className="bps-card bps-block" style={{ marginBottom: 0 }}>
                 <div className="bps-block-h"><b>Calorías vs meta</b><span className="bps-k">meta {fmt(GOAL.kcal)}</span></div>
-                <div role="img" aria-label="Calorías por día en web" className="bps-chart">
+                <div role="img" aria-label="Calorías por día en web" className="bps-chart" style={ritmo ? { gridTemplateColumns: `repeat(${range}, 1fr)`, gap: Number(range) > 14 ? 1 : 5 } : undefined}>
                   <div aria-hidden="true" className="bps-goal" style={{ bottom: scale }} />
-                  {WEEK_KCAL.map((k, i) => (
-                    <div key={i} className={`bps-bar${!k ? ' is-empty' : i === 3 ? ' is-current' : ''}`} style={{ height: k ? Math.round((k / GOAL.kcal) * scale) : 4 }} />
+                  {(ritmo ? series : WEEK_KCAL).map((k, i) => (
+                    <div key={i} className={`bps-bar${!k ? ' is-empty' : i === (ritmo ? series.length - 1 : 3) ? ' is-current' : ''}`} style={{ height: k ? Math.round((k / GOAL.kcal) * scale) : 4 }} />
                   ))}
                 </div>
-                <div aria-hidden="true" className="bps-axis">{WEEKDAYS.map((l) => <span key={l}>{l}</span>)}</div>
+                {ritmo ? <div className="bps-block-h bps-k"><span>Hace {range} días</span><span>Ayer</span></div> :
+                  <div aria-hidden="true" className="bps-axis">{WEEKDAYS.map((l) => <span key={l}>{l}</span>)}</div>}
               </div>
               <div className="bps-card bps-block" style={{ marginBottom: 0 }}>
-                <div className="bps-block-h"><b>Tendencia de peso</b><span className="bps-k">{WEIGHT.delta}</span></div>
-                <svg role="img" aria-label={`Tendencia de peso web: ${WEIGHT.delta}`} viewBox="0 0 310 70" className="bps-trend" style={{ height: 112 }}>
+                {showWeight && <><div className="bps-block-h"><b>Tendencia de peso</b><span className="bps-k">{trendLabel}</span></div>
+                <svg role="img" aria-label={`Tendencia de peso web: ${trendLabel}`} viewBox="0 0 310 70" className="bps-trend" style={{ height: 112 }}>
                   <path d={WEIGHT.path} />
                   <circle cx={306} cy={54} r={5} />
-                </svg>
+                </svg></>}
+                {ritmo && <b>Promedios diarios</b>}
                 <Macros t={WEEK_MACROS} />
               </div>
             </section>
@@ -845,7 +974,7 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
                 </div>
                 <div className="bf-setting-row">
                   <span>Sesión</span>
-                  <span className="bps-k">OIDC activo</span>
+                  {ritmo ? <button className="bps-pill" onClick={() => setSignedIn(false)}>Cerrar sesión</button> : <span className="bps-k">OIDC activo</span>}
                 </div>
               </section>
             </div>
@@ -860,16 +989,20 @@ function WebPrototype({ dark, onToggleDark }: { dark: boolean; onToggleDark: (v:
 /* Root consolidated mockup                                                   */
 /* -------------------------------------------------------------------------- */
 
-export function BalanceFinal() {
+export function BalanceRitmo() {
+  return <BalanceFinal ritmo />;
+}
+
+export function BalanceFinal({ ritmo = false }: { ritmo?: boolean } = {}) {
   const [view, setView] = useState<ViewFilter>('both');
   const [dark, setDark] = useState(false);
 
   return (
-    <div className="bps bf-root">
+    <div className="bps bf-root" data-ritmo={ritmo || undefined}>
       <div className="bps-toolbar">
         <div className="bps-toolbar-title">
-          <strong>Balance · Versión final (Móvil + Web)</strong>
-          <span>Estética del prototipo (Figtree, fondo liso, tarjetas sin borde) · Navbar E · Botón + v2 en modo Anillos · Web alineada con deltas de peso.</span>
+          <strong>Balance · {ritmo ? 'Ritmo' : 'Versión final'} (Móvil + Web)</strong>
+          <span>{ritmo ? 'Diario, mediciones, alimentos y cuenta en móvil y escritorio.' : 'Estética del prototipo (Figtree, fondo liso, tarjetas sin borde) · Navbar E · Botón + v2 en modo Anillos · Web alineada con deltas de peso.'}</span>
         </div>
         <div className="bf-toolbar-controls">
           <Seg label="Vista" value={view} onChange={setView} items={[['both', 'Móvil + Web'], ['mobile', 'Solo Móvil'], ['web', 'Solo Web']]} />
@@ -887,9 +1020,9 @@ export function BalanceFinal() {
           <section className="bf-section" aria-label="Balance Móvil">
             <div className="bf-section-head">
               <h2>Balance Móvil</h2>
-              <p>Navbar E flotante · Botón + v2 (Anillos + etiqueta de fecha en lectura central) · Diario, Resumen y Agregar</p>
+              <p>{ritmo ? "Explora las pantallas y sus estados con datos de ejemplo." : "Navbar E flotante · Botón + v2 (Anillos + etiqueta de fecha en lectura central) · Diario, Resumen y Agregar"}</p>
             </div>
-            <MobilePrototype />
+            <MobilePrototype ritmo={ritmo} dark={dark} onToggleDark={setDark} />
           </section>
         )}
 
@@ -897,9 +1030,9 @@ export function BalanceFinal() {
           <section className="bf-section" aria-label="Balance Web">
             <div className="bf-section-head">
               <h2>Balance Web</h2>
-              <p>Paridad móvil (BAL-111/114) con los mismos tokens del prototipo + veredicto y deltas 3d/7d/30d de UDS-033</p>
+              <p>{ritmo ? "Diario, biblioteca, resumen y configuración" : "Paridad móvil (BAL-111/114) con los mismos tokens del prototipo + veredicto y deltas 3d/7d/30d de UDS-033"}</p>
             </div>
-            <WebPrototype dark={dark} onToggleDark={setDark} />
+            <WebPrototype ritmo={ritmo} dark={dark} onToggleDark={setDark} />
           </section>
         )}
       </div>

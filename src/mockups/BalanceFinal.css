@@ -547,3 +547,121 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Ritmo · presupuesto común para el diario móvil y web */
+.bf-budget {
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bf-budget-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.15;
+}
+.bf-budget-row strong {
+  font-size: 40px;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+.bf-budget-row .bps-k { text-align: right; line-height: 1.55; }
+.bf-budget .bps-meter.is-thick { height: 7px; }
+.bf-budget .bps-macro .bps-meter { height: 4px; }
+.bf-budget .bps-macro .bps-k { color: var(--x-ink); }
+.bf-budget .bps-macro-v small { color: var(--x-ink); }
+[data-ritmo] .bf-diary-chrome { padding-top: 28px; }
+[data-ritmo] .bf-diary-summary-bar { padding-top: 10px; }
+[data-ritmo] .bps-group-h {
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--x-card);
+  border-radius: 9px;
+}
+[data-ritmo] .bf-web-log-panel {
+  background: var(--x-app);
+  border: 1px solid var(--x-line);
+}
+[data-ritmo] .bf-web-log-panel .bps-field { background: var(--x-card); }
+.is-scrolled .bf-budget { gap: 7px; }
+.is-scrolled .bf-budget-row > div:first-child { display: flex; gap: 5px; align-items: baseline; }
+.is-scrolled .bf-budget-row strong { font-size: 21px; }
+.is-scrolled .bf-budget-row .bps-k,
+.is-scrolled .bf-budget .bps-macro-v,
+.is-scrolled .bf-budget > .bps-meter { display: none; }
+
+/* Ritmo · sesión web y fichas de edición */
+[data-ritmo] .bf-web-frame { overflow-wrap: anywhere; }
+[data-ritmo] .bf-web-panel-head { flex-wrap: wrap; }
+[data-ritmo] .bf-web-log-panel .bps-pick { max-height: 410px; overflow: auto; }
+[data-ritmo] .br-access { display: grid; grid-template-columns: 1fr; place-items: center; }
+.br-access > div { max-width: 400px; padding: 24px; }
+.br-access strong { font-size: 20px; }
+.br-access h3 { font-size: 34px; letter-spacing: -.03em; margin: 32px 0 10px; }
+.br-access p, .br-dialog p { color: var(--x-muted); margin: 0 0 22px; line-height: 1.5; }
+.br-access small { display: block; margin-top: 24px; }
+.br-access .bps-pill { margin-left: 8px; }
+.br-edit {
+  background: transparent;
+  border: 0;
+  color: var(--x-muted);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.br-edit:hover { background: var(--x-card); color: var(--x-ink); }
+.br-shade { position: fixed; inset: 0; background: rgb(12 14 16 / 46%); z-index: 110; }
+.br-dialog {
+  position: fixed;
+  z-index: 111;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--x-app);
+  color: var(--x-ink);
+  border-radius: 24px;
+  padding: 26px;
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.br-dialog h2 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.02em; }
+.br-dialog form, .br-fields { display: grid; gap: 14px; }
+.br-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.br-dialog label, .br-time { display: grid; gap: 7px; font-size: 14px; font-weight: 600; }
+.br-time { grid-template-columns: 1fr auto; align-items: center; }
+.br-dialog input, .br-dialog select, .br-time input {
+  width: 100%;
+  padding: 12px;
+  background: var(--x-card);
+  color: var(--x-ink);
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+}
+[data-theme="dark"] :is(.br-dialog,.br-time) { color-scheme: dark; }
+.br-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.br-actions .bps-primary { font-size: 14px; padding: 10px 16px; }
+@media (max-width: 1120px) {
+  [data-ritmo] .bf-lib-macros { display: none; }
+}
+@media (max-width: 620px) {
+  [data-ritmo] .bf-web-main { padding: 18px 12px; }
+  [data-ritmo] .bf-web-link { font-size: 13px; padding: 8px; }
+  [data-ritmo] .bf-web-links { display: grid; grid-template-columns: 1fr 1fr; }
+  [data-ritmo] .bf-web-log-panel { padding: 12px; }
+  [data-ritmo] .bf-web-head .bps-seg > button { font-size: 12px; padding: 8px; }
+}
+[data-ritmo] .bf-web-kpis[data-weight="false"] { grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); }
+
+@media (max-width: 450px) {
+  [data-ritmo] .bf-stage { padding-inline: 8px; }
+  [data-ritmo] .bf-mobile-grid > * { max-width: 100%; min-width: 0; }
+  [data-ritmo] .bps-phone { width: min(390px, calc(100vw - 16px)); box-shadow: none; border-radius: 24px; }
+  [data-ritmo] .bf-diary-chrome, [data-ritmo] .bf-diary-body { padding-inline: 14px; }
+  [data-ritmo] .bps-screen { padding-inline: 14px; }
+  [data-ritmo] .bps-top { flex-wrap: wrap; }
+}
