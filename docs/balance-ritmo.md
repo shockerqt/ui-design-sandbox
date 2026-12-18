@@ -47,3 +47,9 @@ La selección de interfaz está en `apps/dashboard/src/app.tsx`. Las áreas sigu
 ## Validación de producto pendiente
 
 La maqueta no sincroniza sesiones, archivos, cambios de cuenta ni datos entre dispositivos. Revisar en el cliente real el teclado, la zona segura, lectores de pantalla, la precisión del gesto radial con una mano y la recuperación ante pérdida de conexión. Las pantallas de ejemplo no certifican esos comportamientos.
+
+## Evolución móvil · 18 de diciembre
+
+En `/m/balance-evolucion` se prueba una alternativa móvil basada en la referencia visual de Android Daily (Balance de95732, Clean Redesign). Conserva la tarjeta de nutrientes, la agrupación de comidas y el acceso a Agregar junto a cada hora. El saldo se consulta en la tarjeta y el consumo queda visible en la barra al desplazar la lista. La navegación flotante incluye el gesto radial de UDS y Resumen muestra variaciones de peso a 3, 7 y 30 días.
+
+Para comprobar el registro, abrir el + de las 13:00, elegir Yogur natural y subir la cantidad a 1,5 potes. Elegir 14:30 y guardar. El diario debe pasar de 1.340 a 1.483 kcal y mostrar 717 disponibles. Se pueden cambiar unidades y seleccionar varios alimentos. Los pesos de las porciones son ilustrativos. Los datos duran hasta recargar la página y el histórico de Resumen es independiente. La vista es un prototipo web, sin conexión a la app ni a la cuenta.

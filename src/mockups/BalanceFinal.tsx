@@ -1,3 +1,5 @@
+import { DailyDiary } from './BalanceDailyDiary';
+import { DailyAdd } from './BalanceDailyAdd';
 import { useRitmoMobile } from './BalanceRitmoMobile';
 import { WebAccess, WebEditor, type WebEdit } from './BalanceRitmoWeb';
 import { useEffect, useRef, useState } from 'react';
@@ -167,7 +169,7 @@ function summaryHistory(range: string, ritmo: boolean) {
   return { series, average, trendLabel };
 }
 
-function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:boolean; onToggleDark:(v:boolean)=>void }) {
+function MobilePrototype({ daily = false, ritmo, dark, onToggleDark }: { daily?: boolean; ritmo: boolean; dark:boolean; onToggleDark:(v:boolean)=>void }) {
   const phoneRef = useRef<HTMLDivElement>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
@@ -175,7 +177,7 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
 
   const [screen, setScreen] = useState<MobileScreen>('diary');
   const [day, setDay] = useState(TODAY);
-  const [logs, setLogs] = useState<Record<number, Meal[]>>(INITIAL_LOGS);
+  const [logs, setLogs] = useState<Record<number, Meal[]>>(daily ? LOGS : INITIAL_LOGS);
   const [isScrolled, setIsScrolled] = useState(false);
   const [targetHour, setTargetHour] = useState(() => fmtTime(nowMin()));
   const [source, setSource] = useState('recent');
@@ -229,8 +231,7 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
     setScreen('add');
   };
 
-  const savePicked = () => {
-    const items = Object.values(F).filter((f) => picked.has(f.name));
+  const saveFoods = (items: Food[]) => {
     if (items.length === 0) return;
     setLogs((cur) => ({ ...cur, [day]: mergeMeals(cur[day] ?? [], targetHour, items) }));
     setScreen('diary');
@@ -278,8 +279,17 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
     <div className="bf-mobile-grid">
       <div className="bps-board">
         <div className="bps-board-label">Balance Móvil · Interactúa con el diario y el botón +</div>
-        <div ref={phoneRef} className="bps-phone" data-bar="E">
-          {mobile.view ?? (screen === 'diary' ? (
+        <div ref={phoneRef} className={daily ? 'bps-phone bcr daily-phone' : 'bps-phone'} data-theme={dark ? 'dark' : 'light'} data-bar="E" >
+          {mobile.view ?? (daily && screen === 'diary' ? (
+            <DailyDiary key={day} day={day} logs={logs} selectDay={setDay} onAdd={openAddAt}
+              target={mobile.target} showMacros={mobile.showMacros}
+              onCalendar={() => explore('calendar')} onNutrition={() => explore('nutrition')}
+              onEdit={(key, hour) => mobile.open('batch', key, hour)} />
+          ) : daily && screen === 'add' ? (
+            <DailyAdd hour={targetHour} dayLabel={labelForDay} onTime={() => setSheet(targetHour)}
+              onSave={saveFoods} onBack={() => setScreen('diary')}
+              onLabels={() => { setScreen('diary'); mobile.open('labels', undefined, targetHour); }} />
+          ) : screen === 'diary' ? (
             <>
               <div className={`bf-diary-chrome${isScrolled ? ' is-scrolled' : ''}`}>
                 <header className="bps-top">
@@ -466,13 +476,13 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
             </div>
           ))}
 
-          {screen === 'add' && !mobile.page ? (
+          {screen === 'add' && !mobile.page ? daily ? null : (
             <footer className="bps-foot">
               <div aria-live="polite">
                 <b>{picked.size} {picked.size === 1 ? 'alimento' : 'alimentos'}</b>
                 <span className="bps-k">{fmt(pickedKcal)} kcal · {labelForDay} {targetHour}</span>
               </div>
-              <button type="button" className="bps-primary" disabled={picked.size === 0} onClick={savePicked}>Guardar</button>
+              <button type="button" className="bps-primary" disabled={picked.size === 0} onClick={() => saveFoods(Object.values(F).filter(f => picked.has(f.name)))}>Guardar</button>
               <span aria-hidden="true" className="bpx-home" />
             </footer>
           ) : ['login','callback','logout'].includes(mobile.page ?? '') ? null : (
@@ -518,9 +528,9 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
               <Dialog.Popup className="qv2-sheet" initialFocus={timeRef} finalFocus={fabRef}>
                 <form onSubmit={(e) => { e.preventDefault(); const h = sheet || '12:00'; setSheet(null); openAddAt(h); }}>
                   <Dialog.Title className="qv2-sheet-title">¿A qué hora comiste?</Dialog.Title>
-                  <Dialog.Description className="bps-k">{labelForDay} · de 00:00 a 23:45.</Dialog.Description>
+                  <Dialog.Description className="bps-k">{labelForDay} · de 00:00 a {daily ? '23:59' : '23:45'}.</Dialog.Description>
                   <label className="bps-field">
-                    <input ref={timeRef} type="time" step={900} min="00:00" max="23:45" value={sheet ?? ''} aria-label="Hora" onChange={(e) => setSheet(e.target.value)} />
+                    <input ref={timeRef} type="time" step={daily ? 60 : 900} min="00:00" max={daily ? "23:59" : "23:45"} value={sheet ?? ''} aria-label="Hora" onChange={(e) => setSheet(e.target.value)} />
                   </label>
                   <div className="qv2-sheet-row">
                     <Dialog.Close className="qv2-ghost">Cancelar</Dialog.Close>
@@ -973,6 +983,29 @@ function WebPrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark: boo
 /* -------------------------------------------------------------------------- */
 /* Root consolidated mockup                                                   */
 /* -------------------------------------------------------------------------- */
+
+export function BalanceDaily() {
+  const [dark, setDark] = useState(false);
+  return (
+    <div className="bps bf-root" data-ritmo data-daily="">
+      <div className="bps-toolbar">
+        <div className="bps-toolbar-title">
+          <strong>Balance · Evolución móvil</strong>
+          <span>Datos de ejemplo · Android Daily</span>
+        </div>
+        <label className="qv2-switch">
+          <Switch.Root className="qv2-switch-root" checked={dark} onCheckedChange={setDark}>
+            <Switch.Thumb className="qv2-switch-thumb" />
+          </Switch.Root>
+          Tema oscuro
+        </label>
+      </div>
+      <div className="bpx bps-band bf-stage" data-style="balance" data-theme={dark ? 'dark' : 'light'} data-actions="neutral">
+        <MobilePrototype daily ritmo dark={dark} onToggleDark={setDark} />
+      </div>
+    </div>
+  );
+}
 
 export function BalanceRitmo() {
   return <BalanceFinal ritmo />;
