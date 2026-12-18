@@ -33,8 +33,8 @@ export const mockupRegistry: MockupItem[] = [
     category: 'Dashboards',
     description: 'Diario, registro, mediciones, resumen, biblioteca y cuenta con un lenguaje visual compartido.',
     tags: ['Balance', 'diario', 'mobile', 'web', 'Ritmo'],
-    version: 'v1.0.0',
-    updatedAt: '2026-12-14',
+    version: 'v1.1.0',
+    updatedAt: '2026-12-18',
     component: BalanceRitmo
   },
   {

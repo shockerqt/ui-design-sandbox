@@ -153,25 +153,6 @@ const INITIAL_LOGS: Record<number, Meal[]> = {
   ],
 };
 
-function RitmoSummary({ t, target = GOAL.kcal, showMacros = true }: { target?: number; showMacros?: boolean; t: ReturnType<typeof totals> }) {
-  const remaining = target - t.kcal;
-  return (
-    <div className="bf-budget">
-      <div className="bf-budget-row">
-        <div>
-          <b>{remaining < 0 ? 'Sobre la meta' : remaining === 0 ? 'Meta alcanzada' : 'Te quedan'}</b>
-          <div><strong>{fmt(Math.abs(remaining))}</strong> kcal</div>
-        </div>
-        <div className="bps-k">
-          <b>{fmt(t.kcal)}</b> consumidas<br />Meta {fmt(target)} kcal
-        </div>
-      </div>
-      <Meter value={t.kcal} max={target} thick />
-      {showMacros && <Macros t={t} />}
-    </div>
-  );
-}
-
 function summaryHistory(range: string, ritmo: boolean) {
   // Independent historical sample ending yesterday, with the same tail for all ranges.
   const history = [2040, 2120, 1960, 2280, 2010, 1930, 2140, 2160, 1910, 2010, 2080, 2250, 1940, 2000];
@@ -284,6 +265,7 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
   const filteredAdd = SOURCES[source].filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
   const pickedKcal = Object.values(F).filter((f) => picked.has(f.name)).reduce((s, f) => s + f.kcal, 0);
   const { series, average, trendLabel } = summaryHistory(range, ritmo);
+  const remaining = mobile.target - t.kcal;
   const showWeight = !ritmo || mobile.tracking;
   const scale = ritmo ? Math.min(92, 112 * mobile.target / Math.max(...series)) : 92;
   const currentTab: NavTab = mobile.page === 'measures' || mobile.page === 'weight'
@@ -303,7 +285,14 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
                 <header className="bps-top">
                   <div>
                     <p className="bps-date">{cap(WEEKDAY_NAMES[day - 9])}, {day} de noviembre</p>
-                    <h2 className="bps-h1">{labelForDay}</h2>
+                    <div className={ritmo ? 'br-day-title' : undefined}>
+                      <h2 className="bps-h1">{labelForDay}</h2>
+                      {ritmo && <span className="bps-k" aria-live="polite">
+                        {remaining === 0 ? 'Meta alcanzada' : (
+                          <><b>{fmt(Math.abs(remaining))} kcal</b> {remaining > 0 ? 'disponibles' : 'sobre la meta'}</>
+                        )}
+                      </span>}
+                    </div>
                   </div>
                   <button type="button" className="bps-round" aria-label={ritmo?'Calendario':'Volver a hoy'} onClick={() => ritmo?explore('calendar'):setDay(TODAY)}>
                     <Icon d={I.calendar} />
@@ -330,8 +319,7 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
                 </nav>
 
                 <section aria-label="Resumen del día" className="bf-diary-summary-bar">
-                  {ritmo ? <RitmoSummary t={t} target={mobile.target} showMacros={mobile.showMacros} /> : (
-                  <div className="bf-sm-grid">
+                  <div className="bf-sm-grid" data-simple={ritmo && !mobile.showMacros ? true : undefined}>
                     <div className="bf-sm-cell is-kcal">
                       <span className="bf-sm-val">
                         <strong>{fmt(t.kcal)}</strong>
@@ -360,7 +348,6 @@ function MobilePrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark:b
                       </span>
                     </div>
                   </div>
-                  )}
                 </section>
               </div>
 
@@ -736,7 +723,6 @@ function WebPrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark: boo
                 </nav>
 
                 <section className="bps-card bps-today">
-                  {ritmo ? <RitmoSummary t={t} /> : <>
                   <div className="bps-kcal-row">
                     <div>
                       <span className="bps-big">{fmt(t.kcal)}</span>
@@ -749,7 +735,6 @@ function WebPrototype({ ritmo, dark, onToggleDark }: { ritmo: boolean; dark: boo
                   </div>
                   <Meter value={t.kcal} max={GOAL.kcal} thick />
                   <Macros t={t} />
-                  </>}
                 </section>
 
                 {selectedIds.size > 0 && (

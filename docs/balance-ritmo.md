@@ -4,9 +4,9 @@ Auditoría de código y propuesta visual del 14 de diciembre de 2026. Se revisó
 
 ## Qué cambia
 
-El diario respondía de dos maneras distintas a la misma pregunta. Móvil mostraba el consumo como fracción y web le daba el mayor tamaño. Ritmo pone primero las kcal disponibles y conserva la meta y el consumo para interpretar la barra. Si se supera la meta, cambia la etiqueta y se muestra la diferencia sin signo. Cada nutriente tiene nombre y unidad. El color refuerza la lectura sin sustituir las etiquetas.
+La revisión del 18 de diciembre conserva la cabecera compacta de Balance. En móvil las kcal disponibles acompañan a la fecha. El consumo y la meta comparten una fila con P, C y G. Al desactivar los macros, la barra de energía ocupa todo el ancho. En web el consumo sigue siendo la cifra principal y a su derecha aparece el saldo.
 
-El calendario determina el día. Los subtotales separan horarios y los valores se alinean a la derecha. El panel de registro web tiene menos peso visual que el resumen. En móvil, usar el desplazamiento para reducir la cabecera deja sitio a los alimentos. La navegación principal reúne Diario, Mediciones, Agregar, Resumen y Perfil. Biblioteca sigue accesible desde Perfil en móvil y desde la barra lateral en web.
+Los horarios siguen el flujo de la lista sin fondos adicionales. Los subtotales van junto a la hora. En las demás pantallas, divisores finos separan secciones y los campos mantienen un fondo tenue. La navegación principal reúne Diario, Mediciones, Agregar, Resumen y Perfil. Biblioteca sigue accesible desde Perfil en móvil y desde la barra lateral en web.
 
 ## Inventario móvil
 

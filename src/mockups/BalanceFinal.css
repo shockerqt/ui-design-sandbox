@@ -548,48 +548,33 @@
   }
 }
 
-/* Ritmo · presupuesto común para el diario móvil y web */
-.bf-budget {
-  display: grid;
-  gap: 14px;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.bf-budget-row {
+/* Ritmo conserva el diario compacto y el orden de lectura de Balance. */
+.br-day-title {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  line-height: 1.15;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }
-.bf-budget-row strong {
-  font-size: 40px;
-  letter-spacing: -0.035em;
-  font-weight: 800;
+.br-day-title .bps-k { font-variant-numeric: tabular-nums; }
+.br-day-title b { color: var(--x-ink); }
+.bf-sm-grid[data-simple] { grid-template-columns: 1fr; }
+.bf-sm-grid[data-simple] > :not(.is-kcal) { display: none; }
+[data-ritmo] .bf-sm-grid:not([data-simple]) {
+  grid-template-columns: max-content repeat(3, minmax(0, 1fr));
 }
-.bf-budget-row .bps-k { text-align: right; line-height: 1.55; }
-.bf-budget .bps-meter.is-thick { height: 7px; }
-.bf-budget .bps-macro .bps-meter { height: 4px; }
-.bf-budget .bps-macro .bps-k { color: var(--x-ink); }
-.bf-budget .bps-macro-v small { color: var(--x-ink); }
-[data-ritmo] .bf-diary-chrome { padding-top: 28px; }
-[data-ritmo] .bf-diary-summary-bar { padding-top: 10px; }
-[data-ritmo] .bps-group-h {
-  justify-content: space-between;
-  padding: 6px 10px;
-  background: var(--x-card);
-  border-radius: 9px;
+[data-ritmo] .is-kcal { min-width: 100px; }
+[data-ritmo] .br-tools button { color: var(--x-muted); }
+[data-ritmo] .br-tools button:hover { color: var(--x-ink); }
+[data-ritmo] :is(.bps-stat, .bps-block, .bf-verdict, .bf-settings-list > .bps-card, .bf-lib-grid > .bps-card) {
+  background: transparent;
+  border-radius: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--x-line);
 }
-[data-ritmo] .bf-web-log-panel {
-  background: var(--x-app);
-  border: 1px solid var(--x-line);
-}
+[data-ritmo] :is(.bf-settings-list, .bf-lib-grid, .bf-web-charts) { gap: 28px; }
+[data-ritmo] .bf-setting-row { padding-block: 10px; }
+[data-ritmo] .bf-web-log-panel { background: transparent; padding: 0; }
 [data-ritmo] .bf-web-log-panel .bps-field { background: var(--x-card); }
-.is-scrolled .bf-budget { gap: 7px; }
-.is-scrolled .bf-budget-row > div:first-child { display: flex; gap: 5px; align-items: baseline; }
-.is-scrolled .bf-budget-row strong { font-size: 21px; }
-.is-scrolled .bf-budget-row .bps-k,
-.is-scrolled .bf-budget .bps-macro-v,
-.is-scrolled .bf-budget > .bps-meter { display: none; }
 
 /* Ritmo · sesión web y fichas de edición */
 [data-ritmo] .bf-web-frame { overflow-wrap: anywhere; }
