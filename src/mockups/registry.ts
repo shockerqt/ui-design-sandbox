@@ -24,9 +24,29 @@ import { BalanceNavbarStudy } from './BalanceNavbarStudy';
 import { BalanceQuickAddRadial } from './BalanceQuickAddRadial';
 import { BalancePrototypeStyle } from './BalancePrototypeStyle';
 import { BalanceQuickAddV2 } from './BalanceQuickAddV2';
-import { BalanceFinal } from './BalanceFinal';
+import { BalanceDaily, BalanceFinal, BalanceRitmo } from './BalanceFinal';
 
 export const mockupRegistry: MockupItem[] = [
+  {
+    id: 'balance-evolucion',
+    title: 'Balance · Evolución móvil',
+    category: 'Dashboards',
+    description: 'Diario de Android Daily con resumen compacto al desplazarse, registro por hora, cantidades y botón gestual.',
+    tags: ['Balance', 'Android', 'diario', 'mobile'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-18',
+    component: BalanceDaily
+  },
+  {
+    id: 'balance-ritmo',
+    title: 'Balance · Ritmo (Móvil + Web)',
+    category: 'Dashboards',
+    description: 'Diario, registro, mediciones, resumen, biblioteca y cuenta con un lenguaje visual compartido.',
+    tags: ['Balance', 'diario', 'mobile', 'web', 'Ritmo'],
+    version: 'v1.1.0',
+    updatedAt: '2026-12-18',
+    component: BalanceRitmo
+  },
   {
     id: 'balance-final',
     title: 'Balance · Versión final (Móvil + Web)',
