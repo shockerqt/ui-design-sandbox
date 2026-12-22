@@ -133,24 +133,24 @@ function MacroBars({ t, compact }: { t: ReturnType<typeof totals>; compact?: boo
   );
 }
 
-function DaySummary({ t, style }: { t: ReturnType<typeof totals>; style?: CSSProperties }) {
-  const left = GOAL.kcal - t.kcal;
+export function DaySummary({ t, style, target = GOAL.kcal, showMacros = true }: { target?: number; showMacros?: boolean; t: ReturnType<typeof totals>; style?: CSSProperties }) {
+  const left = target - t.kcal;
   return (
     <section aria-label="Resumen del día" className="bcr-card bcr-summary" style={style}>
       <div className="bcr-kcal-row">
         <div>
           <div className="bcr-kcal">{fmt(t.kcal)}</div>
-          <div className="quiet" style={{ fontSize: 13, marginTop: 4 }}>de {fmt(GOAL.kcal)} kcal</div>
+          <div className="quiet" style={{ fontSize: 13, marginTop: 4 }}>de {fmt(target)} kcal</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontWeight: 600, fontSize: 17 }}>{fmt(Math.abs(left))}</div>
           <div className="quiet" style={{ fontSize: 13 }}>{left >= 0 ? 'te quedan' : 'sobre la meta'}</div>
         </div>
       </div>
-      <div role="img" aria-label={`${Math.round((t.kcal / GOAL.kcal) * 100)} por ciento de la meta de calorías`} className="bcr-meter">
-        <span style={{ width: pct(t.kcal, GOAL.kcal) }} />
+      <div role="img" aria-label={`${Math.round((t.kcal / target) * 100)} por ciento de la meta de calorías`} className="bcr-meter">
+        <span style={{ width: pct(t.kcal, target) }} />
       </div>
-      {style ? <MacroBars t={t} /> : <MacroBars t={t} compact />}
+      {showMacros && <MacroBars t={t} compact={!style} />}
     </section>
   );
 }
