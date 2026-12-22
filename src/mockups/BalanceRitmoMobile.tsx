@@ -1,4 +1,5 @@
 import { santiagoDate } from './BalanceFoodModel';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import {
   BalanceSecondaryViews,
@@ -442,7 +443,7 @@ export function useRitmoMobile({
       {custom && (
         <header className="blw-add-header">
           <button aria-label="Volver" onClick={() => (page === 'weight' ? setPage('measures') : close())}>
-            ←
+            <ArrowLeft size={22} aria-hidden="true" />
           </button>
           <h2>{destinations.find(([id]) => id === page)?.[1]}</h2>
         </header>

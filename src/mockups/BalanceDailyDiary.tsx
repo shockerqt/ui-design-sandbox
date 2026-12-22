@@ -82,39 +82,52 @@ export function DailyDiary({
         )}
       </div>
       <div className="daily-budget">
-        <DaySummary t={t} target={target} showMacros={showMacros} />
+        <DaySummary t={t} target={target} />
         <button aria-label="Detalle nutricional" onClick={onNutrition} />
       </div>
       <div className="daily-meals">
         {!meals.length && (
           <div className="bcr-card bcr-empty">Sin registros este día. Toca + para agregar.</div>
         )}
-        {meals.map((m) => (
-          <section key={m.hour}>
-            <div className="bcr-group-head">
-              <b className="bcr-group-hour">{m.hour}</b>
-              <span className="quiet">{fmt(totals([m]).kcal)} kcal</span>
-              <button
-                className="bcr-icon-btn is-outline"
-                aria-label={'Agregar a las ' + m.hour}
-                onClick={() => onAdd(m.hour)}
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-            <div className="bcr-list">
-              {m.foods.map((food, i) => (
-                <button className="bcr-row" key={i} onClick={() => onEdit(m.hour + '-' + i, m.hour)}>
-                  <span className="bcr-row-main">
-                    <span className="bcr-row-name">{food.name}</span>
-                    <span className="bcr-row-meta">{food.portion}</span>
-                  </span>
-                  <b>{fmt(food.kcal)}</b>
+        {meals.map((m) => {
+          const group = totals([m]);
+          return (
+            <section key={m.hour}>
+              <div className="bcr-group-head">
+                <b className="bcr-group-hour">{m.hour}</b>
+                <span className="daily-group-total quiet">
+                  <span>{fmt(group.kcal)} kcal</span>
+                  {showMacros && (
+                    <span>
+                      P {group.p} · C {group.c} · G {group.f}
+                    </span>
+                  )}
+                </span>
+                <button
+                  className="bcr-icon-btn is-outline"
+                  aria-label={'Agregar a las ' + m.hour}
+                  onClick={() => onAdd(m.hour)}
+                >
+                  <Plus size={16} />
                 </button>
-              ))}
-            </div>
-          </section>
-        ))}
+              </div>
+              <div className="bcr-list">
+                {m.foods.map((food, i) => (
+                  <button className="bcr-row" key={i} onClick={() => onEdit(m.hour + '-' + i, m.hour)}>
+                    <span className="bcr-row-main">
+                      <span className="bcr-row-name">{food.name}</span>
+                      <span className="bcr-row-meta">
+                        {food.portion}
+                        {showMacros && ` · ${food.p}P · ${food.c}C · ${food.f}G`}
+                      </span>
+                    </span>
+                    <b>{fmt(food.kcal)}</b>
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </div>
   );

@@ -66,7 +66,12 @@
   gap: 12px;
   padding: 12px 20px 46px;
 }
-.daily-phone .bcr-group-head .quiet {
+.daily-phone .daily-group-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   margin-right: auto;
   font-size: 13px;
 }

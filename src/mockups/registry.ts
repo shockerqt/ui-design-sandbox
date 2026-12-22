@@ -33,8 +33,8 @@ export const mockupRegistry: MockupItem[] = [
     category: 'Dashboards',
     description: 'Diario de Android Daily con resumen compacto al desplazarse, registro por hora, cantidades y botón gestual.',
     tags: ['Balance', 'Android', 'diario', 'mobile'],
-    version: 'v1.0.0',
-    updatedAt: '2026-12-18',
+    version: 'v1.1.0',
+    updatedAt: '2026-12-22',
     component: BalanceDaily
   },
   {
