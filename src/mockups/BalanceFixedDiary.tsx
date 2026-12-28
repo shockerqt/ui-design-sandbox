@@ -295,8 +295,10 @@ const Diary: React.FC<{ scheme: string; density: Density; container: React.RefOb
       <div
         className="bfd-pager"
         ref={pager}
-        onScrollEnd={() => {
-          target.current = activeRef.current;
+        onScrollEnd={(event) => {
+          // Se lee del paginador: `active` puede no haberse renderizado todavia.
+          const node = event.currentTarget;
+          if (event.target === node && node.clientWidth) target.current = Math.round(node.scrollLeft / node.clientWidth);
         }}
         onScroll={(event) => {
           const node = event.currentTarget;
