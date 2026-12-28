@@ -1,0 +1,396 @@
+/* Diario de Balance con cabecera de alto fijo (UDS-042).
+   Tokens del tema vigente de la app (apps/mobile/src/theme). */
+.bfd-tokens {
+  --bfd-ground: #f7f7f5;
+  --bfd-surface: #ffffff;
+  --bfd-ink: #16181d;
+  --bfd-ink2: #5a606b;
+  --bfd-on-ink: #ffffff;
+  --bfd-line: #e4e5e1;
+  --bfd-track: #ecede9;
+  --bfd-empty: #d5d7d2;
+  --bfd-protein: #2f5bea;
+  --bfd-carbs: #b97a00;
+  --bfd-fat: #c2336b;
+  --bfd-focus: #2f5bea;
+  --bfd-display: 'Bricolage Grotesque', sans-serif;
+  color: var(--bfd-ink);
+  font: 400 15px/20px Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bfd-tokens[data-scheme='dark'] {
+  --bfd-ground: #101113;
+  --bfd-surface: #1a1c20;
+  --bfd-ink: #ecedea;
+  --bfd-ink2: #a3a8b1;
+  --bfd-on-ink: #101113;
+  --bfd-line: #2a2d33;
+  --bfd-track: #2a2d33;
+  --bfd-empty: #3a3e46;
+  --bfd-protein: #7da0ff;
+  --bfd-carbs: #e3ac3a;
+  --bfd-fat: #f27aa6;
+  --bfd-focus: #8fb0ff;
+  color-scheme: dark;
+}
+.bfd-tokens :is(button, h2, h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+.bfd-tokens button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.bfd-tokens :focus-visible {
+  outline: 2px solid var(--bfd-focus);
+  outline-offset: -2px;
+}
+.bfd-tokens small {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--bfd-ink2);
+}
+.bfd-tokens b {
+  font-weight: 600;
+}
+
+.bfd {
+  position: relative;
+  height: calc(100dvh - var(--bfd-top, 48px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  overflow: hidden;
+  background: var(--bfd-track);
+}
+.bfd-notes {
+  width: 260px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  color: var(--bfd-ink2);
+}
+.bfd-notes h2 {
+  font: 700 22px/26px var(--bfd-display);
+  color: var(--bfd-ink);
+}
+.bfd-notes button {
+  padding: 10px 14px;
+  border: 1px solid var(--bfd-empty);
+  border-radius: 12px;
+  color: var(--bfd-ink);
+}
+.bfd-phone {
+  width: 412px;
+  height: min(860px, calc(100% - 32px));
+  overflow: hidden;
+  border: 1px solid var(--bfd-empty);
+  border-radius: 32px;
+}
+.bfd-fullscreen {
+  display: none;
+}
+
+.bfd-diary {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bfd-ground);
+}
+
+/* --- Calendario: 36 + 42 = 78 px, siempre --- */
+.bfd-header {
+  flex: none;
+  height: 78px;
+}
+.bfd-title-row {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+.bfd-title {
+  height: 36px;
+  font: 600 17px/20px var(--bfd-display) !important;
+  letter-spacing: -0.01em;
+}
+.bfd-calendar {
+  width: 44px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  margin-right: -13px !important;
+}
+.bfd-weeks {
+  height: 42px;
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.bfd-week {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 6px;
+  padding: 0 20px 4px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+/* La celda tactil usa los 42 px completos. La pastilla visible mide 38. */
+.bfd-day {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding-top: 3px !important;
+  isolation: isolate;
+}
+.bfd-day::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 4px;
+  border: 1px solid var(--bfd-line);
+  border-radius: 12px;
+}
+.bfd-day span {
+  font: 500 11px/13px Inter, sans-serif;
+}
+.bfd-day b {
+  font: 600 16px/18px var(--bfd-display);
+}
+.bfd-day[data-future='true'] {
+  color: var(--bfd-ink2);
+}
+.bfd-day[data-logged='true']::before {
+  background: var(--bfd-track);
+}
+.bfd-day[aria-pressed='true'] {
+  color: var(--bfd-on-ink);
+}
+.bfd-day[aria-pressed='true']::before {
+  border-color: var(--bfd-ink);
+  background: var(--bfd-ink);
+}
+
+/* --- Dias --- */
+.bfd-pager {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+:is(.bfd-pager, .bfd-weeks, .bfd-list) {
+  scrollbar-width: none;
+}
+.bfd-page {
+  position: relative;
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.bfd-list {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  padding-bottom: 72px;
+}
+.bfd-compact {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  font-size: 13px;
+  background: var(--bfd-ground);
+  border-bottom: 1px solid var(--bfd-line);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.bfd-compact[data-shown='true'] {
+  opacity: 1;
+}
+.bfd-bar {
+  flex: 1;
+  display: block;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--bfd-track);
+}
+.bfd-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.bfd-card {
+  background: var(--bfd-surface);
+  border: 1px solid var(--bfd-line);
+  border-radius: 18px;
+}
+.bfd-summary {
+  height: 188px;
+  padding: 4px 20px 0;
+}
+.bfd-summary-card {
+  height: 184px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+}
+.bfd-summary-card > .bfd-bar {
+  flex: none;
+}
+.bfd-kcal {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.bfd-kcal small {
+  display: block;
+}
+.bfd-kcal strong {
+  display: block;
+  margin-bottom: 4px;
+  font: 700 40px/40px var(--bfd-display);
+  letter-spacing: -0.02em;
+}
+.bfd-left {
+  text-align: right;
+}
+.bfd-left b {
+  font-size: 17px;
+  line-height: 22px;
+}
+.bfd-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.bfd-macros > div {
+  display: grid;
+  gap: 6px;
+  white-space: nowrap;
+}
+.bfd-macros > div > span:first-child {
+  font: 500 12px/16px Inter, sans-serif;
+  color: var(--bfd-ink2);
+}
+.bfd-empty {
+  margin: 14px 20px;
+  padding: 28px 18px;
+  text-align: center;
+}
+.bfd-group {
+  padding: 12px 20px 0;
+}
+.bfd-group h3 {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 16px/20px var(--bfd-display);
+}
+.bfd-group h3 small {
+  font-family: Inter, sans-serif;
+}
+.bfd-group ul {
+  list-style: none;
+}
+.bfd-group li {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+}
+.bfd-group li + li {
+  border-top: 1px solid var(--bfd-track);
+}
+.bfd-food {
+  flex: 1;
+  min-width: 0;
+}
+.bfd-food > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bfd-food > span {
+  font-weight: 500;
+}
+
+/* --- Calendario emergente --- */
+/* Fuera del flujo: como hijo flex encogeria el telefono al abrirse. */
+.bfd-overlay {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.bfd-popup {
+  padding: 14px;
+  border: 1px solid var(--bfd-line);
+  border-radius: 18px;
+  background: var(--bfd-surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+.bfd-popup-title {
+  margin: 0 0 8px;
+  font: 600 15px/20px Inter, sans-serif;
+}
+.bfd-popup-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 40px);
+}
+.bfd-popup-grid button {
+  height: 44px;
+  border-radius: 12px;
+}
+.bfd-popup-grid button[aria-pressed='true'] {
+  color: var(--bfd-on-ink);
+  background: var(--bfd-ink);
+}
+
+@media (max-width: 760px) {
+  .bfd-notes {
+    display: none;
+  }
+  .bfd-phone {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .bfd-fullscreen {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    color: var(--bfd-on-ink) !important;
+    background: var(--bfd-ink) !important;
+  }
+  .bfd:fullscreen .bfd-fullscreen {
+    display: none;
+  }
+}

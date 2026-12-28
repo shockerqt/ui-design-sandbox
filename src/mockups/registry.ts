@@ -2,6 +2,7 @@ import { MockupItem } from '../types';
 import { ApartmentFloorPlan, DiningRoomBase } from './ApartmentFloorPlan';
 import { BedroomFloorPlan } from './BedroomFloorPlan';
 import { BalanceLogRedesign } from './BalanceLogRedesign';
+import { BalanceFixedDiary } from './BalanceFixedDiary';
 import { NutritionApp } from './NutritionApp';
 import { PrimitivesWorkbench } from './PrimitivesWorkbench';
 import { BreakTimer } from './BreakTimer';
@@ -36,6 +37,16 @@ export const mockupRegistry: MockupItem[] = [
     version: 'v1.1.0',
     updatedAt: '2026-12-11',
     component: BalanceFinal
+  },
+  {
+    id: 'balance-diario-fijo',
+    title: 'Balance · Diario con cabecera fija',
+    category: 'Dashboards',
+    description: 'Calendario compacto de alto fijo, resumen que se va con el scroll y posición propia por día. Valida diseño e interacción, no el rendimiento de la app.',
+    tags: ['Balance', 'diario', 'mobile', 'Android', 'scroll'],
+    version: 'v1.0.0',
+    updatedAt: '2026-12-28',
+    component: BalanceFixedDiary
   },
   {
     id: 'balance-navbar-study',
