@@ -6,8 +6,9 @@ import './BalanceFixedDiary.css';
 /**
  * Diario de Balance con cabecera de alto fijo (UDS-042, BAL-123).
  *
- * El calendario mide siempre 78 px y el resumen es el primer elemento de la
+ * El calendario tiene alto constante y el resumen es el primer elemento de la
  * lista, asi que nada cambia de tamaño al desplazar ni al cambiar de dia.
+ * Se comparan dos densidades: aireada (108 px) y compacta (78 px).
  * Valida diseño e interaccion. No mide el rendimiento de React Native.
  */
 
@@ -19,8 +20,9 @@ const FIRST_DATE = 7; // lunes 7 de diciembre de 2026
 const TODAY = 10; // jueves 17
 const DAY_COUNT = 21;
 const TARGET = { kcal: 2200, p: 150, c: 220, f: 65 };
-/** El resumen ocupa 188 px. A los 158 solo asoma lo que tapa la barra de 30. */
-const COMPACT_AT = 158;
+type Density = 'airy' | 'compact';
+/** Alto del resumen menos el de la barra: a esa distancia solo asoma lo que ella tapa. */
+const COMPACT_AT: Record<Density, number> = { airy: 208 - 40, compact: 188 - 30 };
 
 const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -114,10 +116,12 @@ const Summary: React.FC<{ day: Day }> = ({ day }) => {
 };
 
 /** Una pagina por dia. Sigue montada al salir, y por eso conserva su posicion. */
-const DayPage = memo(function DayPage({ day, active, register }: {
-  day: Day; active: boolean; register: (index: number, node: HTMLDivElement | null) => void;
+const DayPage = memo(function DayPage({ day, active, density, register }: {
+  day: Day; active: boolean; density: Density; register: (index: number, node: HTMLDivElement | null) => void;
 }) {
   const [compact, setCompact] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => setCompact((list.current?.scrollTop ?? 0) >= COMPACT_AT[density]), [density]);
   return (
     <section className="bfd-page" aria-hidden={!active} aria-label={dayLabel(day)}>
       <div className="bfd-compact" data-shown={compact} aria-hidden={!compact}>
@@ -128,10 +132,13 @@ const DayPage = memo(function DayPage({ day, active, register }: {
       </div>
       <div
         className="bfd-list"
-        ref={(node) => register(day.index, node)}
+        ref={(node) => {
+          list.current = node;
+          register(day.index, node);
+        }}
         tabIndex={active ? 0 : -1}
         // Solo cambia el estado al cruzar el umbral, no en cada evento.
-        onScroll={(event) => setCompact(event.currentTarget.scrollTop >= COMPACT_AT)}
+        onScroll={(event) => setCompact(event.currentTarget.scrollTop >= COMPACT_AT[density])}
       >
         <Summary day={day} />
         {!day.count && (
@@ -164,7 +171,7 @@ const DayPage = memo(function DayPage({ day, active, register }: {
   );
 });
 
-const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElement | null> }> = ({ scheme, container }) => {
+const Diary: React.FC<{ scheme: string; density: Density; container: React.RefObject<HTMLDivElement | null> }> = ({ scheme, density, container }) => {
   const [active, setActive] = useState(TODAY);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const pager = useRef<HTMLDivElement>(null);
@@ -172,6 +179,7 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
   const lists = useRef(new Map<number, HTMLDivElement>());
   const activeRef = useRef(active);
   activeRef.current = active;
+  const target = useRef(active); // destino pedido, para no perder pulsaciones seguidas
 
   const register = useCallback((index: number, node: HTMLDivElement | null) => {
     if (node) lists.current.set(index, node);
@@ -181,10 +189,11 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
     const strip = weeks.current;
     if (strip) strip.scrollTo({ left: Math.floor(index / 7) * strip.clientWidth, behavior });
   }, []);
-  const go = useCallback((target: number) => {
+  const go = useCallback((next: number) => {
     const node = pager.current;
-    const index = Math.max(0, Math.min(DAY_COUNT - 1, target));
+    const index = Math.max(0, Math.min(DAY_COUNT - 1, next));
     if (!node) return;
+    target.current = index;
     const near = Math.abs(index - activeRef.current) <= 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     node.scrollTo({ left: index * node.clientWidth, behavior: near ? 'smooth' : 'instant' });
     showWeek(index, near ? 'smooth' : 'instant');
@@ -203,7 +212,12 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
     observer.observe(node);
     return () => observer.disconnect();
   }, [showWeek]);
-  useEffect(() => showWeek(active, 'smooth'), [active, showWeek]);
+  useEffect(() => {
+    showWeek(active, 'smooth');
+    // El foco no puede quedarse en la lista de un dia oculto.
+    const list = lists.current.get(active);
+    if (document.activeElement?.matches('.bfd-list') && document.activeElement !== list) list?.focus({ preventScroll: true });
+  }, [active, showWeek]);
 
   const day = DAYS[active];
   return (
@@ -212,7 +226,7 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
       onKeyDown={(event) => {
         if (calendarOpen || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
         event.preventDefault();
-        go(active + (event.key === 'ArrowRight' ? 1 : -1));
+        go(target.current + (event.key === 'ArrowRight' ? 1 : -1));
       }}
     >
       <header className="bfd-header">
@@ -220,7 +234,11 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
           <button
             className="bfd-title"
             aria-label={`${dayName(active)}, ${dayLabel(day)}. ${active === TODAY ? 'Ir arriba' : 'Ir a hoy'}`}
-            onClick={() => (active === TODAY ? lists.current.get(TODAY)?.scrollTo({ top: 0, behavior: 'smooth' }) : go(TODAY))}
+            onClick={() => {
+              if (active !== TODAY) return go(TODAY);
+              showWeek(TODAY, 'smooth');
+              lists.current.get(TODAY)?.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           >
             {dayName(active)} · {day.date} dic
           </button>
@@ -277,6 +295,9 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
       <div
         className="bfd-pager"
         ref={pager}
+        onScrollEnd={() => {
+          target.current = activeRef.current;
+        }}
         onScroll={(event) => {
           const node = event.currentTarget;
           if (event.target !== node || !node.clientWidth) return;
@@ -284,7 +305,7 @@ const Diary: React.FC<{ scheme: string; container: React.RefObject<HTMLDivElemen
         }}
       >
         {DAYS.map((item) => (
-          <DayPage key={item.index} day={item} active={item.index === active} register={register} />
+          <DayPage key={item.index} day={item} active={item.index === active} density={density} register={register} />
         ))}
       </div>
     </div>
@@ -295,6 +316,8 @@ export const BalanceFixedDiary: React.FC = () => {
   const root = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const [scheme, setScheme] = useState<'light' | 'dark'>(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+  const [density, setDensity] = useState<Density>('airy');
 
   // El riel del visor cambia de alto en movil, asi que se mide lo que queda.
   useLayoutEffect(() => {
@@ -316,7 +339,7 @@ export const BalanceFixedDiary: React.FC = () => {
   }, []);
 
   return (
-    <div className="bfd bfd-tokens" data-scheme={scheme} ref={root}>
+    <div className="bfd bfd-tokens" data-scheme={scheme} data-density={density} ref={root}>
       <aside className="bfd-notes">
         <h2>Cabecera de alto fijo</h2>
         <p>Desplaza la lista, cambia de día y vuelve. Cada día conserva su posición.</p>
@@ -324,9 +347,12 @@ export const BalanceFixedDiary: React.FC = () => {
         <button onClick={() => setScheme(scheme === 'dark' ? 'light' : 'dark')}>{scheme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</button>
       </aside>
       <div className="bfd-phone">
-        <Diary scheme={scheme} container={overlay} />
+        <Diary scheme={scheme} density={density} container={overlay} />
       </div>
       <div className="bfd-overlay" ref={overlay} />
+      <button className="bfd-density" onClick={() => setDensity(density === 'airy' ? 'compact' : 'airy')}>
+        {density === 'airy' ? 'Aireada' : 'Compacta'} <span>· cambiar</span>
+      </button>
       {document.fullscreenEnabled && (
         <button className="bfd-fullscreen" aria-label="Pantalla completa" onClick={() => void root.current?.requestFullscreen().catch(() => undefined)}>
           <Maximize2 size={18} />

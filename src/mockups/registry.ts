@@ -42,9 +42,9 @@ export const mockupRegistry: MockupItem[] = [
     id: 'balance-diario-fijo',
     title: 'Balance · Diario con cabecera fija',
     category: 'Dashboards',
-    description: 'Calendario compacto de alto fijo, resumen que se va con el scroll y posición propia por día. Valida diseño e interacción, no el rendimiento de la app.',
+    description: 'Calendario de alto constante en dos densidades, resumen que se va con el scroll y posición propia por día. Valida diseño e interacción, no el rendimiento de la app.',
     tags: ['Balance', 'diario', 'mobile', 'Android', 'scroll'],
-    version: 'v1.0.0',
+    version: 'v1.1.0',
     updatedAt: '2026-12-28',
     component: BalanceFixedDiary
   },

@@ -103,7 +103,7 @@
   background: var(--bfd-ground);
 }
 
-/* --- Calendario: 36 + 42 = 78 px, siempre --- */
+/* --- Calendario compacto: 36 + 42 = 78 px, siempre --- */
 .bfd-header {
   flex: none;
   height: 78px;
@@ -351,7 +351,7 @@
   background: var(--bfd-surface);
   box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
 }
-.bfd-popup-title {
+.bfd-popup .bfd-popup-title {
   margin: 0 0 8px;
   font: 600 15px/20px Inter, sans-serif;
 }
@@ -364,6 +364,98 @@
   border-radius: 12px;
 }
 .bfd-popup-grid button[aria-pressed='true'] {
+  color: var(--bfd-on-ink);
+  background: var(--bfd-ink);
+}
+
+/* --- Densidad aireada: 48 + 60 = 108 px, tambien constantes ---
+   Quita los recuadros de los dias y separa bloques en vez de encajarlos. */
+.bfd[data-density='airy'] {
+  .bfd-header {
+    height: 108px;
+  }
+  .bfd-title-row {
+    height: 48px;
+    padding-top: 6px;
+  }
+  .bfd-title {
+    font-size: 22px !important;
+    line-height: 26px !important;
+  }
+  .bfd-weeks {
+    height: 60px;
+  }
+  .bfd-week {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .bfd-day {
+    height: 60px;
+    gap: 2px;
+    padding-top: 7px !important;
+  }
+  .bfd-day::before {
+    inset: 0 0 8px;
+    border-color: transparent;
+    border-radius: 16px;
+    background: none;
+  }
+  .bfd-day[aria-pressed='true']::before {
+    background: var(--bfd-ink);
+  }
+  .bfd-day span {
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .bfd-day:not([aria-pressed='true']) span {
+    color: var(--bfd-ink2);
+  }
+  .bfd-day b {
+    font-size: 17px;
+    line-height: 20px;
+  }
+  .bfd-day[data-logged='true']::after {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .bfd-summary {
+    height: 208px;
+    padding-top: 8px;
+  }
+  .bfd-summary-card {
+    height: 192px;
+    padding: 18px;
+  }
+  .bfd-compact {
+    height: 40px;
+  }
+  .bfd-group {
+    padding-top: 16px;
+  }
+  .bfd-group h3 {
+    min-height: 40px;
+  }
+  .bfd-group li {
+    min-height: 60px;
+    padding: 0 16px;
+  }
+  .bfd-group li + li {
+    border-top: 0;
+  }
+  .bfd-food > small {
+    margin-top: 2px;
+  }
+}
+.bfd .bfd-density {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
   color: var(--bfd-on-ink);
   background: var(--bfd-ink);
 }
