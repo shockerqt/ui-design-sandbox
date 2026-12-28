@@ -25,8 +25,8 @@ export function CurrentProfile({ showWeight, onWeight, onOpen }: { showWeight: b
   </div></>;
 }
 
-type Props = { appearance: 'dark' | 'light'; onAppearance: (value: 'dark' | 'light') => void; palette: string; onPalette: (value: string) => void; screen: SecondaryScreen; onOpen: (screen: SecondaryScreen) => void; onBack: () => void; onComplete: () => void; foods: Food[]; state: ReviewState; onState: (state: ReviewState) => void; themeClass: string; showWeight: boolean; onWeight: (value: boolean) => void };
-export function BalanceSecondaryViews({ appearance, onAppearance, palette, onPalette, screen, onOpen, onBack, onComplete, foods, state, onState, themeClass, showWeight, onWeight }: Props) {
+type Props = { diarySettings?: React.ReactNode; appearance: 'dark' | 'light'; onAppearance: (value: 'dark' | 'light') => void; palette: string; onPalette: (value: string) => void; screen: SecondaryScreen; onOpen: (screen: SecondaryScreen) => void; onBack: () => void; onComplete: () => void; foods: Food[]; state: ReviewState; onState: (state: ReviewState) => void; themeClass: string; showWeight: boolean; onWeight: (value: boolean) => void };
+export function BalanceSecondaryViews({ diarySettings, appearance, onAppearance, palette, onPalette, screen, onOpen, onBack, onComplete, foods, state, onState, themeClass, showWeight, onWeight }: Props) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [chosen, setChosen] = useState<Food | null>(null);
@@ -85,6 +85,7 @@ export function BalanceSecondaryViews({ appearance, onAppearance, palette, onPal
       </form>}
       {screen === 'settings' && <>
         <section className="blw-secondary-card"><h3>Seguimiento</h3><label className="blw-preference-row"><span>Registrar peso<small>Se conserva tu historial</small></span><input type="checkbox" checked={showWeight} disabled={busy} onChange={e => onWeight(e.target.checked)} /></label></section>
+        {diarySettings}
         <section className="blw-secondary-card"><h3>Apariencia</h3><label className="blw-field">Modo<select aria-label="Modo" value={appearance} onChange={e => onAppearance(e.target.value as 'dark' | 'light')}><option value="system" disabled>Sistema · objetivo Android</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label><label className="blw-field">Colores<select aria-label="Colores" value={palette} onChange={e => onPalette(e.target.value)}><option value="system" disabled>Sistema · objetivo Android</option><option value="forest">Bosque</option><option value="lagoon">Laguna</option><option value="lavender">Lavanda</option><option value="peach">Durazno</option></select></label></section>
         <section className="blw-secondary-card"><h3>Datos</h3>{tool('Importar desde MacroFactor', () => onOpen('import'))}</section>
         <section className="blw-secondary-card"><h3>Cuenta</h3><strong>{account === 'guest' ? 'Modo invitado' : 'Cuenta conectada de ejemplo'}</strong><p>{account === 'guest' ? 'Los datos permanecen en este dispositivo.' : 'Sesión autenticada'}</p><button className="blw-danger" disabled={busy} onClick={() => setConfirm('logout')}>{account === 'guest' ? 'Salir del modo invitado' : 'Cerrar sesión'}</button></section>

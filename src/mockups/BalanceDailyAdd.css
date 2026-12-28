@@ -1,0 +1,78 @@
+.bda {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  color: var(--b-ink);
+  background: var(--b-ground);
+}
+.bda .bcr-header {
+  padding-block: 24px 12px;
+}
+.bda .bcr-header-title h2 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 0;
+}
+.bda .quiet {
+  color: var(--b-ink-2);
+  font-size: 13px;
+}
+.bda .bda-hour {
+  width: auto;
+  padding: 0 14px;
+  gap: 8px;
+  font-weight: 600;
+}
+.bda-controls {
+  padding: 0 20px;
+  display: grid;
+  gap: 12px;
+}
+.bda .bcr-chip {
+  flex: 1;
+  padding-inline: 6px;
+}
+.bda .bcr-scroll {
+  gap: 6px;
+}
+.bda .bcr-row {
+  min-height: 60px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+  row-gap: 10px;
+  overflow-wrap: anywhere;
+}
+.bda .bcr-qty {
+  flex: 1 0 100%;
+  padding-bottom: 4px;
+}
+.bda .bcr-stepper input {
+  width: 56px;
+  text-align: center;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+.bda .bcr-unit button {
+  padding-inline: 3px;
+}
+.bda-labels {
+  color: inherit;
+  background: none;
+  border: none;
+  text-align: left;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+}
+.bda .bcr-footer {
+  justify-content: space-between;
+}

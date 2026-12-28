@@ -1,0 +1,228 @@
+.bps-phone .br-view {
+  --md-bg: var(--x-app);
+  --md-surface: var(--x-card);
+  --md-container: var(--x-line);
+  --md-ink: var(--x-ink);
+  --md-muted: var(--x-muted);
+  --md-outline: var(--x-line);
+  --md-primary: var(--x-fab);
+  --md-on-primary: var(--x-fab-ink);
+  --md-secondary: var(--x-line);
+  --md-on-secondary: var(--x-ink);
+  --study-action-gradient: var(--x-fab);
+  --study-header-gradient: var(--x-app);
+  --md-font: 'Figtree', sans-serif;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 22px 0 12px;
+  font-size: 15px;
+  color: var(--x-ink);
+  overflow: auto;
+  scrollbar-width: none;
+}
+.br-view :is(h2, h3, button, input, select) {
+  font-family: inherit;
+}
+.br-view .blw-page-header h2 {
+  font-size: 30px;
+  font-weight: 800;
+}
+.br-view .blw-add-header h2 {
+  font-family: inherit;
+  font-weight: 800;
+}
+.br-view .blw-feed {
+  padding-bottom: 48px;
+}
+.br-view .blw-field:has([aria-label='Colores']) {
+  display: none;
+}
+.br-form,
+.br-selector label {
+  display: grid;
+  gap: 14px;
+}
+.br-form {
+  padding: 20px 22px 54px;
+}
+.br-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.br-form select,
+.br-form input:not([type='checkbox']),
+.br-selector select {
+  background: var(--x-card);
+  color: var(--x-ink);
+  padding: 12px;
+  border-radius: 12px;
+  width: 100%;
+  font: inherit;
+  border: none;
+}
+.br-form label.br-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border-bottom: 1px solid var(--x-line);
+}
+.br-entry small {
+  margin-left: auto;
+  color: var(--x-muted);
+}
+.br-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.br-tools h3 {
+  margin: 0 auto 0 0;
+}
+.br-tools button,
+.br-item {
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.br-tools button {
+  font-size: 13px;
+  min-height: 42px;
+  font-weight: 600;
+}
+.br-selector p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.br-selector small {
+  color: var(--x-muted);
+}
+.br-view h2[tabindex='-1']:focus {
+  outline: none;
+}
+.br-view .blw-calendar-key button {
+  display: none;
+}
+.br-view .br-today {
+  align-self: center;
+  margin: 0 0 15px;
+}
+.br-view progress {
+  width: 100%;
+  height: 10px;
+}
+
+/* Secondary mobile destinations share the diary's type scale and fine rules. */
+.bps-phone .br-view {
+  --md-container: var(--x-card);
+  --md-secondary: var(--x-card);
+  font-family: var(--md-font);
+  line-height: 1.35;
+}
+.br-view.blw-current-scope :is(.blw-page-header, .blw-add-header) {
+  padding-block: 6px 10px;
+  border-bottom: 1px solid var(--x-line);
+}
+.br-view .blw-page-header {
+  padding-inline: 22px;
+  flex-wrap: wrap;
+}
+.br-view .blw-page-header > span {
+  color: var(--x-muted);
+  font-size: 12px;
+}
+.br-view.blw-current-scope .blw-add-header h2 {
+  font: 800 21px/1.15 var(--md-font);
+  letter-spacing: -0.02em;
+}
+.br-view.blw-current-scope :is(.blw-secondary-content, .blw-secondary-content.blw-catalog, .br-form) {
+  padding: 14px 22px 44px;
+  gap: 12px;
+}
+.br-view :is(.blw-secondary-card, .blw-profile-identity, .blw-catalog-list, .blw-measurement-row, .br-form .bps-card) {
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  gap: 10px;
+}
+.br-view :is(.blw-secondary-card, .br-form .bps-card) + :is(.blw-secondary-card, .br-form .bps-card),
+.br-view .blw-profile-identity + .blw-secondary-card {
+  border-top: 1px solid var(--x-line);
+  padding-top: 16px;
+}
+.br-view :is(.blw-secondary-card h3, .blw-secondary-card legend, .blw-day-measurements h3, .br-form h3) {
+  font: 750 17px/1.25 var(--md-font);
+  letter-spacing: -0.01em;
+}
+.br-view .blw-access-intro h3 {
+  font: 800 30px/1.15 var(--md-font);
+  letter-spacing: -0.02em;
+}
+.br-view .blw-secondary-card .blw-tool-link {
+  min-height: 44px;
+  padding: 9px 0;
+  font-weight: 550;
+}
+.br-view .blw-secondary-card .blw-tool-link + .blw-tool-link {
+  margin-top: -10px;
+  border-color: var(--x-line);
+}
+.br-view :is(.blw-preference-row, .blw-month-grid button, .blw-field input, .blw-field select) {
+  font-size: 14px;
+}
+.br-view :is(.blw-profile-identity small, .blw-preference-row small, .blw-catalog-copy small, .blw-catalog-caption) {
+  font-size: 12px;
+}
+.br-view .blw-secondary-content form,
+.br-view .blw-secondary-grid {
+  gap: 12px;
+}
+.br-view .blw-secondary-content .blw-field {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.br-view :is(.blw-field input, .blw-field select, .br-form select, .br-form input:not([type='checkbox'])) {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+.br-view .blw-catalog-list li {
+  padding: 0;
+}
+.br-view .blw-catalog .blw-catalog-row {
+  min-height: 62px;
+  padding: 10px 0;
+}
+.br-view .blw-catalog-copy {
+  gap: 2px;
+}
+.br-view .blw-catalog-copy strong,
+.br-view .blw-catalog-energy strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+.br-view .blw-month-grid button[aria-pressed='true'] {
+  background: var(--x-fab);
+  color: var(--x-fab-ink);
+  border-radius: 14px;
+}
+.br-view .blw-month-grid button[aria-pressed='true'] i {
+  background: var(--x-fab-ink);
+}
+.br-view .blw-day-measurements {
+  padding: 16px 22px;
+}
+.br-view .blw-measurement-row {
+  min-height: 48px;
+}
+.br-view .blw-measurement-empty button {
+  color: var(--x-fab-ink);
+  background: var(--x-fab);
+}
